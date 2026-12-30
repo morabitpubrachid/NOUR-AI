@@ -58,7 +58,10 @@ def test_desktop_click_requires_approval_at_dispatch_boundary():
 
 def test_approved_desktop_click_is_executed():
     adapter = PyAutoGUIDesktopAdapter(backend=FakeDesktop())
-    dispatcher = GuardedDispatcher({"desktop": adapter})
+    dispatcher = GuardedDispatcher(
+        {"desktop": adapter},
+        approval_validator=lambda token, adapter_id, action, args: token == "approved",
+    )
     result = dispatcher.dispatch(
         "desktop",
         ActionRequest("mouse_click", {"x": 20, "y": 30}, approval_token="approved"),

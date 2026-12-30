@@ -2,7 +2,7 @@ import threading
 import time
 
 from nour_ai_core import TaskStore
-from nour_ai_core.worker import Worker
+from nour_ai_core.worker import NonRetryableTaskError, Worker
 
 
 def test_worker_checkpoints_then_finishes(tmp_path):
@@ -57,3 +57,16 @@ def test_worker_stop_does_not_claim_new_tasks(tmp_path):
     worker.stop()
     worker.run_forever()
     assert [x.status for x in store.list()] == ["done", "queued"]
+
+
+def test_non_retryable_worker_error_fails_without_requeue(tmp_path):
+    store = TaskStore(tmp_path / "tasks.db")
+    task = store.enqueue("unsafe to retry", max_attempts=5)
+
+    def handler(record, checkpoint, save):
+        raise NonRetryableTaskError("permission denied")
+
+    assert Worker(store, handler, worker_id="worker-1").run_once()
+    failed = store.get(task.task_id)
+    assert failed.status == "failed"
+    assert failed.attempt == 1

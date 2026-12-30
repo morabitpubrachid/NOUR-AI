@@ -7,7 +7,7 @@ if [ ! -x "$SERVER" ]; then echo "llama-server غير موجود: $SERVER"; exit
 if [ ! -f "$MODEL" ]; then echo "ملف النموذج غير موجود: $MODEL"; exit 1; fi
 if ! python3 -c 'import urllib.request;urllib.request.urlopen("http://127.0.0.1:8080/v1/models",timeout=2)' >/dev/null 2>&1; then
  mkdir -p "$HOME/nour-ai"
- "$SERVER" -m "$MODEL" --host 127.0.0.1 --port 8080 -c 2048 -t 4 > "$HOME/nour-ai/llama-server.log" 2>&1 &
+ "$SERVER" -m "$MODEL" --host 127.0.0.1 --port 8080 -c "${NOUR_CTX:-8192}" -t 4 > "$HOME/nour-ai/llama-server.log" 2>&1 &
  PID=$!
  trap 'kill "$PID" 2>/dev/null || true' EXIT INT TERM
  echo "جاري تحميل النموذج المحلي..."

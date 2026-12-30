@@ -38,7 +38,11 @@ def test_new_file_needs_no_approval_and_is_really_written(tmp_path):
 def test_overwrite_and_commands_wait_and_refusal_is_respected(tmp_path):
 	(tmp_path / 'workspace').mkdir()
 	(tmp_path / 'workspace' / 'a.txt').write_text('old')
-	task = Task('g', script(('write_file', {'path': 'a.txt', 'content': 'new'}), ('run_command', {'command': 'echo hi'}), ('finish', {})), tmp_path)
+	task = Task(
+		'g',
+		script(('write_file', {'path': 'a.txt', 'content': 'new'}), ('run_command', {'command': 'echo hi'}), ('finish', {})),
+		tmp_path,
+	)
 	thread = start(task)
 	first = wait_pending(task)
 	assert task.decide(first['id'], False)
@@ -85,3 +89,43 @@ def test_memory_reaches_the_next_task(tmp_path):
 	prompts = []
 	Task('h', lambda m: prompts.append(m[0]['content']) or '{"tool": "finish", "args": {}}', tmp_path).run()
 	assert 'likes short answers' in prompts[0]
+
+
+class FakeScreen:
+	clicked = False
+
+	def describe(self, n):
+		return 'Button "Buy"'
+
+	def click(self, n):
+		self.clicked = True
+		return 'clicked'
+
+
+def test_click_waits_and_shows_the_target(tmp_path):
+	screen = FakeScreen()
+	task = Task('g', script(('click', {'n': 1}), ('finish', {})), tmp_path, screen=screen)
+	thread = start(task)
+	pending = wait_pending(task)
+	assert pending['target'] == 'Button "Buy"' and not screen.clicked
+	task.decide(pending['id'], False)
+	thread.join(5)
+	assert not screen.clicked
+
+
+def test_resumes_from_a_checkpoint(tmp_path):
+	saved = []
+	Task('g', script(('list_files', {}), ('finish', {})), tmp_path, save=lambda c: saved.append(json.loads(json.dumps(c)))).run()
+	task = Task('g', script(('finish', {'answer': 'resumed'})), tmp_path, checkpoint=saved[-1])
+	task.run()
+	assert task.answer == 'resumed' and [s['tool'] for s in task.steps] == ['list_files']
+
+
+def test_stop_signal_ends_a_waiting_task(tmp_path):
+	stop = threading.Event()
+	task = Task('g', script(('run_command', {'command': 'echo x'})), tmp_path, stopped=stop.is_set)
+	thread = start(task)
+	wait_pending(task)
+	stop.set()
+	thread.join(5)
+	assert task.status == 'cancelled' and not task.steps

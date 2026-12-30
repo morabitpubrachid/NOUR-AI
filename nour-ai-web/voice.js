@@ -34,14 +34,19 @@ $('#stop').addEventListener('click',()=>{
 });
 async function runTask(goal,out){
  try{
-  let s=await agent('start',{goal}),asked=0;
+  let s=await agent(goal?'start':'state',goal?{goal}:undefined),asked=0;
   while(s.status==='running'||s.status==='waiting'){
    const done=s.steps.map((x,i)=>(i+1)+'. '+x.tool).join('\n');out.textContent='NOUR AI خدام…\n'+done;
    pending=s.pending;$('#approval').hidden=!pending;
-   if(pending){$('#approval-text').textContent='بغيت ندير: '+pending.tool+'\n'+JSON.stringify(pending.args,null,2);if(asked!==pending.id){asked=pending.id;say('خاصني الموافقة ديالك')}}
+   if(pending){$('#approval-text').textContent='بغيت ندير: '+pending.tool+(pending.target?' — '+pending.target:'')+'\n'+JSON.stringify(pending.args,null,2);if(asked!==pending.id){asked=pending.id;say('خاصني الموافقة ديالك')}}
    await new Promise(r=>setTimeout(r,700));s=await agent('state');
   }
   out.textContent=s.status==='cancelled'?'تلغات المهمة.':s.answer;say(out.textContent);
  }catch(e){out.textContent='فشلت المهمة: '+e.message}
  finally{pending=null;$('#approval').hidden=true}
 }
+// Reattach to a task that is still running (page reload or server restart).
+if(token)agent('state').then(async s=>{
+ if(s.status!=='running'&&s.status!=='waiting')return;
+ busy=true;send.disabled=true;await runTask('',bubble('NOUR AI خدام…','assistant'));busy=false;send.disabled=false;
+}).catch(()=>{});

@@ -140,7 +140,7 @@ class TaskStore:
             row = db.execute(
                 """SELECT * FROM tasks
                    WHERE attempt < max_attempts AND
-                     (status='queued' AND available_at <= ?) OR (status='running' AND lease_until < ?)
+                     ((status='queued' AND available_at <= ?) OR (status='running' AND lease_until < ?))
                    ORDER BY created_at LIMIT 1""", (now, now),
             ).fetchone()
             if row is None:

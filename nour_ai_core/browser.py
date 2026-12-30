@@ -53,7 +53,7 @@ class PlaywrightBrowserAdapter:
                 "action:browser_type": True,
                 "action:browser_press": True,
             },
-            connected=not self._browser.is_connected(),
+            connected=self._browser.is_connected(),
         )
 
     def observe(self) -> Mapping[str, Any]:

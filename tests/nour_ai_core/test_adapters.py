@@ -54,7 +54,10 @@ def test_approved_supported_action_is_dispatched_and_verified():
         actions={"browser_click"},
         permissions={"action:browser_click": True},
     )
-    dispatcher = GuardedDispatcher({"fake": adapter})
+    dispatcher = GuardedDispatcher(
+        {"fake": adapter},
+        approval_validator=lambda token, adapter_id, action, args: token == "test-approval" and action == "browser_click",
+    )
     result = dispatcher.dispatch(
         "fake", ActionRequest("browser_click", {"target": "Continue"}, approval_token="test-approval")
     )

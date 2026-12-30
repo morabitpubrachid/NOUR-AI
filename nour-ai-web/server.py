@@ -103,6 +103,11 @@ class H(BaseHTTPRequestHandler):
                     return self.reply(400, {"error": "max_attempts must be an integer"})
                 record = TASK_STORE.enqueue(goal, max_attempts=maximum)
                 return self.reply(201, self.task_json(record))
+            if len(parts) == 4 and parts[:2] == ["api", "tasks"] and parts[3] == "events" and method == "GET":
+                task_id = parts[2]
+                if TASK_STORE.get(task_id) is None:
+                    return self.reply(404, {"error": "task not found"})
+                return self.reply(200, {"events": TASK_STORE.events(task_id)})
             if len(parts) == 3 and parts[:2] == ["api", "tasks"]:
                 task_id, operation = parts[2], None
                 record = TASK_STORE.get(task_id)

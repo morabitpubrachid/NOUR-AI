@@ -34,6 +34,8 @@ _LOCAL_SAFE = frozenset({"make_folder", "create_new_file", "save_checkpoint"})
 # External or consequential operations are always gated.
 _APPROVAL = frozenset({
     "write_file", "overwrite_file", "delete_file", "run_command",
+    "mouse_click", "type_text", "press_key", "scroll", "move_mouse",
+    "browser_navigate",
     "open_app", "open_url", "browser_click", "browser_type",
     "send_message", "publish_post", "create_account", "submit_form",
     "install_software", "change_settings", "accessibility_action",

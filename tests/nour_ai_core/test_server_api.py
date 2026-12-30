@@ -42,6 +42,9 @@ def test_persistent_task_api_survives_server_module_reload(tmp_path, monkeypatch
         status, listed = request(base, token, "GET", "/api/tasks")
         assert status == 200
         assert any(item["task_id"] == task_id for item in listed["tasks"])
+        status, events = request(base, token, "GET", f"/api/tasks/{task_id}/events")
+        assert status == 200
+        assert events["events"][0]["kind"] == "created"
         assert request(base, token, "POST", f"/api/tasks/{task_id}", {"action": "pause"})[0] == 200
         assert request(base, token, "POST", f"/api/tasks/{task_id}", {"action": "resume"})[0] == 200
         assert request(base, token, "POST", f"/api/tasks/{task_id}", {"action": "cancel"})[0] == 200

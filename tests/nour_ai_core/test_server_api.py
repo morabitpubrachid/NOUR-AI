@@ -34,6 +34,7 @@ def test_persistent_task_api_survives_server_module_reload(tmp_path, monkeypatch
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     base = f"http://127.0.0.1:{server.server_port}"
+    module.HOSTS.add(f"127.0.0.1:{server.server_port}")
     token = module.TOKEN
     try:
         status, created = request(base, token, "POST", "/api/tasks", {"goal": "inspect screen"})
@@ -66,6 +67,7 @@ def test_persistent_task_api_requires_token(tmp_path, monkeypatch):
     thread.start()
     try:
         base = f"http://127.0.0.1:{server.server_port}"
+        module.HOSTS.add(f"127.0.0.1:{server.server_port}")
         status, payload = request(base, "wrong-token", "POST", "/api/tasks", {"goal": "x"})
         assert status == 401
         assert payload["error"] == "bad token"

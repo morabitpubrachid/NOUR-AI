@@ -36,13 +36,17 @@ def test_types_arabic_and_clicks_in_a_real_window(tmp_path):
 				break
 			time.sleep(0.5)
 		listing = screen.read('Practice Form')
-		numbers = {line.split('. ', 1)[1].split(' ')[0]: int(line.split('.')[0]) for line in listing.splitlines()[1:]}
-		screen.type_text(numbers['Edit'], 'سلام (NOUR) 100%')
-		screen.click(numbers['Button'])
+		# The title bar has buttons too, so pick ours by its text.
+		lines = listing.splitlines()[1:]
+		edit = next(int(line.split('.')[0]) for line in lines if '. Edit ' in line)
+		save = next(int(line.split('.')[0]) for line in lines if 'Button "Save"' in line)
+		screen.type_text(edit, 'سلام (NOUR) 100%')
+		screen.click(save)
 		for _ in range(20):
 			if out.exists():
 				break
 			time.sleep(0.25)
+		assert out.exists(), listing
 		assert out.read_text(encoding='utf-8-sig') == 'سلام (NOUR) 100%', json.dumps(listing)
 	finally:
 		form.kill()

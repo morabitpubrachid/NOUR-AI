@@ -25,7 +25,7 @@ def test_worker_checkpoints_then_finishes(tmp_path):
 
 
 def test_worker_retry_resumes_from_saved_checkpoint(tmp_path):
-    store = TaskStore(tmp_path / "tasks.db")
+    store = TaskStore(tmp_path / "tasks.db", retry_base_seconds=0)
     task = store.enqueue("retry work", max_attempts=3)
     attempts = []
 

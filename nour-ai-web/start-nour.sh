@@ -1,0 +1,22 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+SERVER="${NOUR_LLAMA_SERVER:-$HOME/nour-ai/llama.cpp/build/bin/llama-server}"
+MODEL="${NOUR_MODEL:-$HOME/nour-ai/models/qwen2.5-1.5b-instruct-q4_k_m.gguf}"
+if [ ! -x "$SERVER" ]; then echo "llama-server غير موجود: $SERVER"; exit 1; fi
+if [ ! -f "$MODEL" ]; then echo "ملف النموذج غير موجود: $MODEL"; exit 1; fi
+if ! python3 -c 'import urllib.request;urllib.request.urlopen("http://127.0.0.1:8080/v1/models",timeout=2)' >/dev/null 2>&1; then
+ "$SERVER" -m "$MODEL" --host 127.0.0.1 --port 8080 -c 2048 -t 4 > "$HOME/nour-ai/llama-server.log" 2>&1 &
+ PID=$!
+ trap 'kill "$PID" 2>/dev/null || true' EXIT INT TERM
+ echo "جاري تحميل النموذج المحلي..."
+ READY=0
+ for i in $(seq 1 90); do
+  if python3 -c 'import urllib.request;urllib.request.urlopen("http://127.0.0.1:8080/v1/models",timeout=2)' >/dev/null 2>&1; then READY=1; break; fi
+  sleep 2
+ done
+ if [ "$READY" -ne 1 ]; then echo "فشل تشغيل النموذج. راجع ~/nour-ai/llama-server.log"; exit 1; fi
+fi
+cd "$ROOT"
+echo "افتح Chrome على: http://127.0.0.1:8787"
+python3 server.py

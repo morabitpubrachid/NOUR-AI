@@ -7,7 +7,7 @@ the final dispatch boundary. It intentionally performs no OS interaction.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Mapping, Protocol, runtime_checkable
+from typing import Any, Callable, Mapping, Protocol, runtime_checkable
 
 from .policy import ActionPolicy, Decision
 
@@ -61,9 +61,16 @@ class ActionNotAuthorized(PermissionError):
 class GuardedDispatcher:
     """Dispatch only actions supported by a connected, permissioned adapter."""
 
-    def __init__(self, adapters: Mapping[str, DeviceAdapter], policy: ActionPolicy | None = None):
+    def __init__(
+        self,
+        adapters: Mapping[str, DeviceAdapter],
+        policy: ActionPolicy | None = None,
+        *,
+        approval_validator: Callable[[str, str, str, Mapping[str, Any]], bool] | None = None,
+    ):
         self._adapters = dict(adapters)
         self._policy = policy or ActionPolicy()
+        self._approval_validator = approval_validator
 
     def capabilities(self) -> dict[str, AdapterCapabilities]:
         return {key: adapter.capabilities for key, adapter in self._adapters.items()}
@@ -81,7 +88,11 @@ class GuardedDispatcher:
         if not caps.permission_state.get(required_permission, False):
             raise AdapterUnavailable(f"Required permission is not granted: {required_permission}")
 
-        approved = request.approval_token is not None
+        approved = False
+        if request.approval_token and self._approval_validator is not None:
+            approved = bool(self._approval_validator(
+                request.approval_token, adapter_id, request.action, request.arguments
+            ))
         decision = self._policy.evaluate(
             request.action, request.arguments, user_approved=approved
         )

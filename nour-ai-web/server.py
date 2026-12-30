@@ -20,10 +20,10 @@ class H(BaseHTTPRequestHandler):
   if self.path.startswith("/api/v1/"): return self.proxy("POST")
   self.send_error(404)
  def proxy(self,method):
-  path=self.path[5:]
+  path=self.path[4:]
   data=self.rfile.read(int(self.headers.get("Content-Length","0"))) if method=="POST" else None
   try:
-   with urlopen(Request("http://127.0.0.1:8080/"+path,data=data,method=method,headers={"Content-Type":"application/json"}),timeout=180) as r:self.send(r.status,r.read(),r.headers.get("Content-Type","application/json"))
+   with urlopen(Request("http://127.0.0.1:8080"+path,data=data,method=method,headers={"Content-Type":"application/json"}),timeout=180) as r:self.send(r.status,r.read(),r.headers.get("Content-Type","application/json"))
   except HTTPError as e:self.send(e.code,e.read(),"application/json")
   except (URLError,OSError,TimeoutError) as e:self.send(503,json.dumps({"error":{"message":str(e)}}).encode(),"application/json")
 if __name__=="__main__":

@@ -27,7 +27,10 @@ class FakeAdapter:
 
 
 def test_plan_executor_checkpoints_each_verified_step():
-    executor = PlanExecutor(GuardedDispatcher({"fake": FakeAdapter()}))
+    executor = PlanExecutor(GuardedDispatcher(
+        {"fake": FakeAdapter()},
+        approval_validator=lambda token, adapter_id, action, args: token == "approved",
+    ))
     steps = [
         PlanStep("inspect", "fake", "read_screen", {}),
         PlanStep("click", "fake", "browser_click", {"selector": "button"}, "approved"),

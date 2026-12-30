@@ -13,6 +13,10 @@ from typing import Any, Callable, Protocol
 from .task_store import TaskRecord, TaskStore
 
 
+class NonRetryableTaskError(Exception):
+    """Raised when retrying the same task cannot safely succeed."""
+
+
 class TaskHandler(Protocol):
     def __call__(
         self,
@@ -78,8 +82,11 @@ class Worker:
             self.store.finish(task.task_id, self.worker_id, str(result))
         except Exception as error:
             if not lost_lease.is_set():
-                self.store.fail(task.task_id, self.worker_id,
-                                f"{type(error).__name__}: {error}", retryable=True)
+                self.store.fail(
+                    task.task_id, self.worker_id,
+                    f"{type(error).__name__}: {error}",
+                    retryable=not isinstance(error, NonRetryableTaskError),
+                )
         finally:
             heartbeat_stop.set()
             thread.join(timeout=2)

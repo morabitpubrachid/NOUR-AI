@@ -5,8 +5,33 @@ Controls are numbered so a text model can use them without seeing pixels.
 
 import sys
 
-KINDS = {'Button', 'Edit', 'Document', 'MenuItem', 'ListItem', 'Hyperlink', 'CheckBox', 'RadioButton', 'ComboBox', 'TabItem', 'TreeItem', 'Text'}
-KEYS = {'enter': '{ENTER}', 'tab': '{TAB}', 'escape': '{ESC}', 'backspace': '{BACKSPACE}', 'up': '{UP}', 'down': '{DOWN}', 'left': '{LEFT}', 'right': '{RIGHT}', 'pageup': '{PGUP}', 'pagedown': '{PGDN}', 'save': '^s'}
+KINDS = {
+	'Button',
+	'Edit',
+	'Document',
+	'MenuItem',
+	'ListItem',
+	'Hyperlink',
+	'CheckBox',
+	'RadioButton',
+	'ComboBox',
+	'TabItem',
+	'TreeItem',
+	'Text',
+}
+KEYS = {
+	'enter': '{ENTER}',
+	'tab': '{TAB}',
+	'escape': '{ESC}',
+	'backspace': '{BACKSPACE}',
+	'up': '{UP}',
+	'down': '{DOWN}',
+	'left': '{LEFT}',
+	'right': '{RIGHT}',
+	'pageup': '{PGUP}',
+	'pagedown': '{PGDN}',
+	'save': '^s',
+}
 
 
 def escape_keys(text):

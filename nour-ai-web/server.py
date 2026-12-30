@@ -268,7 +268,7 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-	print('NOUR AI (افتح هاد الرابط بالضبط): http://127.0.0.1:8787/#token=' + TOKEN, flush=True)
 	server = ThreadingHTTPServer(('127.0.0.1', 8787), H)  # fails first if NOUR is already running
+	print('NOUR AI (افتح هاد الرابط بالضبط): http://127.0.0.1:8787/#token=' + TOKEN, flush=True)
 	start_worker()
 	server.serve_forever()

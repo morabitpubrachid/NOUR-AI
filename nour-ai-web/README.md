@@ -1,13 +1,20 @@
-# NOUR AI — phone web preview
+# NOUR AI — Android local app
 
-This is a lightweight browser UI for the local llama.cpp server already tested on the Android device.
+تطبيق محادثة محلي خاص بهاتف Android، يعمل بمحرك llama.cpp ونموذج Qwen الموجودين على الهاتف. لا يحتاج إلى اشتراك أو API مدفوع أو مفتاح.
 
-## Runtime
-- Local server: `http://127.0.0.1:8080`
-- Models endpoint: `GET /v1/models`
-- Chat endpoint: `POST /v1/chat/completions`
-- No paid API, cloud inference, or API key is used.
+## تشغيله على الهاتف
+1. نزّل ملفات مجلد `nour-ai-web` من هذا الفرع إلى مجلد على هاتفك.
+2. تأكد أن الإعداد السابق ما زال موجوداً:
+   - `~/nour-ai/llama.cpp/build/bin/llama-server`
+   - `~/nour-ai/models/qwen2.5-1.5b-instruct-q4_k_m.gguf`
+3. من Termux ادخل إلى مجلد `nour-ai-web` وشغّل:
+   `bash start-nour.sh`
+4. افتح Chrome في نفس الهاتف على:
+   `http://127.0.0.1:8787`
 
-The static page can be published with GitHub Pages, but the model is **not** hosted by GitHub Pages. The browser must be able to reach the llama-server running locally on the same phone. If Android Chrome blocks local-network requests, this preview will show a connection error; it does not imply the model itself is broken.
+السكريبت يشغّل النموذج إذا لم يكن يعمل، ثم يشغّل واجهة الويب وجسر الاتصال المحلي. اترك Termux مفتوحاً أثناء المحادثة.
 
-Open `index.html` from a static host, set the local endpoint if needed, then tap “اختبار الاتصال”.
+إذا كان مسار llama-server أو النموذج مختلفاً، يمكن تحديده بمتغيري البيئة `NOUR_LLAMA_SERVER` و`NOUR_MODEL`.
+
+## ملاحظة مهمة
+GitHub Pages يستضيف ملفات الواجهة فقط ولا يشغّل نموذج الذكاء الاصطناعي. التطبيق الفعلي يعمل محلياً على الهاتف عبر Termux. الرابط المحلي أعلاه لا يعمل من جهاز آخر.

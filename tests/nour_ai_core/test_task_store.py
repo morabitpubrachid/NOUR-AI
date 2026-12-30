@@ -27,7 +27,7 @@ def test_task_survives_store_reopen_and_worker_lease_expires(tmp_path):
 
 
 def test_retry_budget_and_terminal_failure(tmp_path):
-    store = TaskStore(tmp_path / "tasks.db")
+    store = TaskStore(tmp_path / "tasks.db", retry_base_seconds=0)
     store.enqueue("do work", task_id="retry-me", max_attempts=2)
     task = store.claim("worker")
     assert task

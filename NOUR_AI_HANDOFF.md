@@ -62,3 +62,13 @@ python -m pytest tests/nour_ai_core -q
 ```
 
 This is a foundation and handoff contract, not a claim that the full desktop/phone operator is already complete.
+
+
+## Second foundation layer — resumable worker
+- `nour_ai_core.worker.Worker` claims tasks from the persistent queue, renews the lease, passes the saved checkpoint to a handler, and stores verified progress.
+- Retryable handler failures return a task to the queue within its configured retry budget; the next attempt receives the last checkpoint.
+- A lost lease prevents stale workers from saving checkpoints or marking work complete.
+- Worker handlers are intentionally adapters: do not wire model-generated shell commands into this worker without the approval and policy layer described above.
+- Added worker tests for completion, checkpoint-based retry/resume, and stop behavior.
+
+Claude must still integrate this worker with the HTTP task API, add cross-process approval persistence, and implement/test device adapters before calling NOUR AI an autonomous computer operator.

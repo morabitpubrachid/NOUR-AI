@@ -18,12 +18,27 @@
     <section class="intro" id="intro">
       <div class="glow">✦</div>
       <h2>مرحبا بك في NOUR AI</h2>
-      <p>مساعدك الخاص. المحادثة والنموذج يعملان محلياً على هاتفك، بلا اشتراك ولا مفتاح API مدفوع.</p>
+      <p>مساعدك الخاص. النموذج يعمل محلياً على جهازك، بلا اشتراك ولا مفتاح API مدفوع. ملاحظة: التعرف على الصوت في Chrome قد يرسل التسجيل إلى خوادم Google.</p>
       <button id="connect" class="secondary" type="button">إعادة فحص الاتصال</button>
     </section>
     <section id="chat" class="chat" aria-live="polite" aria-label="المحادثة">
       <div class="bubble assistant">السلام عليكم! أنا NOUR AI. اكتب رسالتك لنبدأ.</div>
     </section>
+    <section id="approval" class="bubble assistant" hidden>
+      <p id="approval-text"></p>
+      <button id="allow" class="secondary" type="button">موافق</button>
+      <button id="deny" class="secondary" type="button">رفض</button>
+    </section>
+    <div class="controls">
+      <label id="agent-label" hidden><input type="checkbox" id="agent-mode"> وضع المهام</label>
+      <label><input type="checkbox" id="speak"> قراءة الردود</label>
+      <select id="lang" aria-label="لغة الصوت">
+        <option value="ar-MA">الدارجة</option><option value="ar-SA">العربية</option>
+        <option value="fr-FR">Français</option><option value="en-US">English</option>
+      </select>
+      <button id="mic" class="secondary" type="button" aria-pressed="false">🎤 تكلم</button>
+      <button id="stop" class="secondary" type="button">⏹ وقف</button>
+    </div>
     <form id="composer" class="composer">
       <textarea id="prompt" rows="1" placeholder="اكتب رسالتك هنا..." aria-label="رسالتك" maxlength="12000"></textarea>
       <button id="send" type="submit" aria-label="إرسال">➤</button>
@@ -41,5 +56,6 @@
     <footer>N O U R&nbsp; A I · ذكاء محلي</footer>
   </main>
   <script src="./app.js"></script>
+  <script src="./voice.js"></script>
 </body>
 </html>

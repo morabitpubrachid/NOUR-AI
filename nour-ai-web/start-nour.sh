@@ -20,5 +20,4 @@ if ! python3 -c 'import urllib.request;urllib.request.urlopen("http://127.0.0.1:
  if [ "$READY" -ne 1 ]; then echo "فشل تشغيل النموذج. راجع ~/nour-ai/llama-server.log"; exit 1; fi
 fi
 cd "$ROOT"
-echo "افتح Chrome على: http://127.0.0.1:8787"
 python3 server.py

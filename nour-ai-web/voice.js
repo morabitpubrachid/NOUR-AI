@@ -1,0 +1,47 @@
+// Voice in and out, and the task mode that talks to agent.py. Loaded after app.js.
+const token=new URLSearchParams(location.hash.slice(1)).get('token')||'';
+if(token)$('#agent-label').hidden=false;
+function say(text){
+ if(!$('#speak').checked||!window.speechSynthesis)return;
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=$('#lang').value;speechSynthesis.speak(u);
+}
+const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognition=null;
+$('#mic').hidden=!Recognition;
+$('#mic').addEventListener('click',()=>{
+ if(recognition){recognition.stop();return}
+ window.speechSynthesis?.cancel();
+ recognition=new Recognition();recognition.lang=$('#lang').value;recognition.interimResults=false;
+ recognition.onresult=e=>{promptBox.value=e.results[0][0].transcript;if(!busy)form.requestSubmit()};
+ recognition.onerror=e=>bubble('تعذر التعرف على الصوت: '+e.error,'assistant');
+ recognition.onend=()=>{recognition=null;$('#mic').setAttribute('aria-pressed','false')};
+ $('#mic').setAttribute('aria-pressed','true');recognition.start();
+});
+async function agent(path,body){
+ const r=await fetch('/agent/'+path,{method:body?'POST':'GET',headers:{'X-Nour-Token':token,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+ const j=await r.json().catch(()=>({}));
+ // 409 on decide only means the step was already answered
+ if(!r.ok&&!(r.status===409&&path==='decide'))throw new Error(j.error||'HTTP '+r.status);
+ return j;
+}
+let pending=null;
+function decide(allow){if(!pending)return;const id=pending.id;pending=null;$('#approval').hidden=true;agent('decide',{id,allow}).catch(e=>bubble(e.message,'assistant'))}
+$('#allow').addEventListener('click',()=>decide(true));
+$('#deny').addEventListener('click',()=>decide(false));
+$('#stop').addEventListener('click',()=>{
+ window.speechSynthesis?.cancel();recognition?.abort();abort?.abort();
+ if(token)agent('cancel',{}).catch(()=>{});
+});
+async function runTask(goal,out){
+ try{
+  let s=await agent('start',{goal}),asked=0;
+  while(s.status==='running'||s.status==='waiting'){
+   const done=s.steps.map((x,i)=>(i+1)+'. '+x.tool).join('\n');out.textContent='NOUR AI خدام…\n'+done;
+   pending=s.pending;$('#approval').hidden=!pending;
+   if(pending){$('#approval-text').textContent='بغيت ندير: '+pending.tool+'\n'+JSON.stringify(pending.args,null,2);if(asked!==pending.id){asked=pending.id;say('خاصني الموافقة ديالك')}}
+   await new Promise(r=>setTimeout(r,700));s=await agent('state');
+  }
+  out.textContent=s.status==='cancelled'?'تلغات المهمة.':s.answer;say(out.textContent);
+ }catch(e){out.textContent='فشلت المهمة: '+e.message}
+ finally{pending=null;$('#approval').hidden=true}
+}

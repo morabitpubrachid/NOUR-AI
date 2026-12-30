@@ -22,12 +22,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      # Publish the interface only, not the local agent or its tests.
+      - name: Collect site files
+        run: mkdir _site && cp nour-ai-web/{index.html,style.css,app.js,voice.js} _site/
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: nour-ai-web
+          path: _site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

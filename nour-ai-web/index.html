@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#10131b">
+  <meta name="description" content="NOUR AI — مساعد ذكي يعمل محلياً على هاتفك دون اشتراك أو API مدفوع.">
   <title>NOUR AI</title>
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -11,29 +12,33 @@
   <main class="app">
     <header class="top">
       <div class="mark">N</div>
-      <div><h1>NOUR AI</h1><p>مساعدك الذكي المحلي</p></div>
-      <span id="status" class="status">غير متصل</span>
+      <div class="brand"><h1>NOUR AI</h1><p>مساعدك الذكي المحلي</p></div>
+      <span id="status" class="status" role="status">جارٍ التحقق</span>
     </header>
     <section class="intro" id="intro">
       <div class="glow">✦</div>
       <h2>مرحبا بك في NOUR AI</h2>
-      <p>محادثة ذكية تعمل بمحركك المحلي على الهاتف، بلا اشتراك ولا مفتاح API مدفوع.</p>
-      <button id="connect" class="secondary">اختبار الاتصال</button>
+      <p>مساعدك الخاص. المحادثة والنموذج يعملان محلياً على هاتفك، بلا اشتراك ولا مفتاح API مدفوع.</p>
+      <button id="connect" class="secondary" type="button">إعادة فحص الاتصال</button>
     </section>
-    <section id="chat" class="chat" aria-live="polite">
+    <section id="chat" class="chat" aria-live="polite" aria-label="المحادثة">
       <div class="bubble assistant">السلام عليكم! أنا NOUR AI. اكتب رسالتك لنبدأ.</div>
     </section>
     <form id="composer" class="composer">
-      <textarea id="prompt" rows="1" placeholder="اكتب رسالتك هنا..." aria-label="رسالتك"></textarea>
+      <textarea id="prompt" rows="1" placeholder="اكتب رسالتك هنا..." aria-label="رسالتك" maxlength="12000"></textarea>
       <button id="send" type="submit" aria-label="إرسال">➤</button>
     </form>
+    <div class="toolbar">
+      <span id="model-label">النموذج المحلي</span>
+      <button id="clear" type="button">محادثة جديدة</button>
+    </div>
     <details class="settings">
-      <summary>إعداد الاتصال المحلي</summary>
-      <label for="endpoint">عنوان المحرك</label>
-      <input id="endpoint" type="url" value="http://127.0.0.1:8080" spellcheck="false">
-      <small>يجب أن يكون llama-server شغّالاً على نفس الهاتف. الصفحة المنشورة لا تستضيف النموذج؛ النموذج يبقى محلياً في جهازك.</small>
+      <summary>حالة الاتصال</summary>
+      <p>العنوان المحلي: <code>http://127.0.0.1:8787</code></p>
+      <p>يجب إبقاء جلسة NOUR AI مفتوحة في Termux أثناء الاستخدام. لا تُرسل المحادثة إلى أي خدمة سحابية.</p>
+      <p id="connection-detail" class="muted">يتم فحص المحرك المحلي...</p>
     </details>
-    <footer> N O U R&nbsp; A I · تشغيل محلي</footer>
+    <footer>N O U R&nbsp; A I · ذكاء محلي</footer>
   </main>
   <script src="./app.js"></script>
 </body>

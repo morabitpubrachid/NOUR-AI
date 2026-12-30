@@ -34,6 +34,13 @@ Do not modify VibeX or unrelated Browser Use upstream code.
 - Tests use a fake adapter to verify fail-closed behavior, approval gating, and result identity checks. No real device control is claimed by this contract-only layer.
 - Claude must implement concrete Windows, Android and browser adapters against this contract and connect approval tokens to persisted, single-use approval records before production use.
 
+## Checkpointed plan executor
+- `nour_ai_core.runtime.PlanExecutor` executes a structured, bounded sequence of `PlanStep` objects through `GuardedDispatcher`.
+- Each successful step is verified, recorded, and checkpointed before the next step; saved completed step IDs are skipped on resume.
+- Duplicate IDs, oversized plans and checkpoints referencing unknown steps are rejected.
+- Default verification checks the adapter's success result only; meaningful workflows must inject stronger postcondition verifiers.
+- This runtime does not yet supply an AI planner or persist approval tokens. It must be integrated into the persistent Worker handler with durable, single-use approvals.
+
 ## Claude continuation — required next work
 1. Read this file and inspect the current branch before editing. Preserve all existing functionality.
 2. Integrate `TaskStore` into `nour-ai-web/server.py` and the task API. Persist task creation, state, checkpoints,

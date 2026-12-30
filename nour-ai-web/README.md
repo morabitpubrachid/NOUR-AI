@@ -3,7 +3,8 @@
 تطبيق محادثة محلي خاص بهاتف Android، يعمل بمحرك llama.cpp ونموذج Qwen الموجودين على الهاتف. لا يحتاج إلى اشتراك أو API مدفوع أو مفتاح.
 
 ## تشغيله على الهاتف
-1. نزّل ملفات مجلد `nour-ai-web` من هذا الفرع إلى مجلد على هاتفك.
+1. نزّل الفرع كاملاً (السيرفر يحتاج مجلدي `nour-ai-web` و`nour_ai_core` معاً):
+   `git clone -b nour-ai-phone-app --depth 1 https://github.com/morabitpubrachid/NOUR-AI`
 2. تأكد أن الإعداد السابق ما زال موجوداً:
    - `~/nour-ai/llama.cpp/build/bin/llama-server`
    - `~/nour-ai/models/qwen2.5-1.5b-instruct-q4_k_m.gguf`

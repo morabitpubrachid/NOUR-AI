@@ -12,6 +12,9 @@ class FakeLocator:
     def first(self):
         return self
 
+    def inner_text(self, timeout=None):
+        return "Visible sample page"
+
     def click(self):
         self.calls.append(("click",))
 
@@ -69,7 +72,11 @@ def test_browser_click_is_approval_gated():
 
 def test_approved_browser_click_executes():
     adapter = make_adapter()
-    result = GuardedDispatcher({"browser": adapter}).dispatch(
+    dispatcher = GuardedDispatcher(
+        {"browser": adapter},
+        approval_validator=lambda token, adapter_id, action, args: token == "approved",
+    )
+    result = dispatcher.dispatch(
         "browser", ActionRequest("browser_click", {"selector": "button"}, approval_token="approved")
     )
     assert result.success

@@ -28,6 +28,12 @@ Do not modify VibeX or unrelated Browser Use upstream code.
 - Requests to bypass CAPTCHA/MFA, steal credentials, disable security controls or evade OS permissions are denied even if an approval flag is supplied.
 - This is a policy primitive, not yet wired into the legacy agent/server; Claude must integrate it at the final execution boundary and test every tool path.
 
+## Adapter contract layer
+- `nour_ai_core.adapters` defines the `DeviceAdapter` protocol, explicit capability/permission snapshots, action requests and observations.
+- `GuardedDispatcher` checks adapter registration, connection, declared action support, per-action permission and `ActionPolicy` before calling an adapter.
+- Tests use a fake adapter to verify fail-closed behavior, approval gating, and result identity checks. No real device control is claimed by this contract-only layer.
+- Claude must implement concrete Windows, Android and browser adapters against this contract and connect approval tokens to persisted, single-use approval records before production use.
+
 ## Claude continuation — required next work
 1. Read this file and inspect the current branch before editing. Preserve all existing functionality.
 2. Integrate `TaskStore` into `nour-ai-web/server.py` and the task API. Persist task creation, state, checkpoints,

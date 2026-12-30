@@ -7,6 +7,7 @@ Handlers must still make device actions idempotent before retrying them.
 from __future__ import annotations
 
 import json
+import random
 import sqlite3
 import time
 import uuid
@@ -27,12 +28,17 @@ class TaskRecord:
     error: str | None
     lease_owner: str | None
     lease_until: float | None
+    available_at: float
 
 
 class TaskStore:
     """Persistent task state. Create one instance per process/database path."""
 
-    def __init__(self, database: str | Path):
+    def __init__(self, database: str | Path, *, retry_base_seconds: float = 2.0, retry_max_seconds: float = 300.0):
+        if retry_base_seconds < 0 or retry_max_seconds < retry_base_seconds:
+            raise ValueError("invalid retry delay bounds")
+        self.retry_base_seconds = retry_base_seconds
+        self.retry_max_seconds = retry_max_seconds
         self.database = str(database)
         Path(self.database).parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
@@ -49,6 +55,7 @@ class TaskStore:
                     error TEXT,
                     lease_owner TEXT,
                     lease_until REAL,
+                    available_at REAL NOT NULL DEFAULT 0,
                     created_at REAL NOT NULL,
                     updated_at REAL NOT NULL
                 );
@@ -64,6 +71,9 @@ class TaskStore:
                     UNIQUE(task_id, event_key)
                 );
             """)
+            columns = {row[1] for row in db.execute("PRAGMA table_info(tasks)")}
+            if "available_at" not in columns:
+                db.execute("ALTER TABLE tasks ADD COLUMN available_at REAL NOT NULL DEFAULT 0")
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.database, timeout=30, isolation_level=None)
@@ -82,7 +92,7 @@ class TaskStore:
             attempt=row["attempt"], max_attempts=row["max_attempts"],
             checkpoint=json.loads(row["checkpoint"]), result=row["result"],
             error=row["error"], lease_owner=row["lease_owner"],
-            lease_until=row["lease_until"],
+            lease_until=row["lease_until"], available_at=row["available_at"],
         )
 
     def enqueue(self, goal: str, *, task_id: str | None = None, max_attempts: int = 5) -> TaskRecord:
@@ -130,8 +140,8 @@ class TaskStore:
             row = db.execute(
                 """SELECT * FROM tasks
                    WHERE attempt < max_attempts AND
-                     (status='queued' OR (status='running' AND lease_until < ?))
-                   ORDER BY created_at LIMIT 1""", (now,),
+                     (status='queued' AND available_at <= ?) OR (status='running' AND lease_until < ?)
+                   ORDER BY created_at LIMIT 1""", (now, now),
             ).fetchone()
             if row is None:
                 db.commit()
@@ -201,9 +211,14 @@ class TaskStore:
                 db.rollback()
                 return None
             status = "queued" if retryable and row["attempt"] < row["max_attempts"] else "failed"
+            if status == "queued":
+                raw_delay = self.retry_base_seconds * (2 ** max(0, row["attempt"] - 1))
+                delay = min(self.retry_max_seconds, raw_delay) * random.uniform(0.8, 1.2)
+            else:
+                delay = 0.0
             db.execute(
-                "UPDATE tasks SET status=?,error=?,lease_owner=NULL,lease_until=NULL,updated_at=? WHERE task_id=?",
-                (status, error[:4000], now, task_id),
+                "UPDATE tasks SET status=?,error=?,available_at=?,lease_owner=NULL,lease_until=NULL,updated_at=? WHERE task_id=?",
+                (status, error[:4000], now + delay, now, task_id),
             )
             self._event(db, task_id, f"failure:{row['attempt']}", "failure",
                         {"error": error[:1000], "will_retry": status == "queued"})

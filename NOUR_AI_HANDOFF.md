@@ -22,6 +22,12 @@ Do not modify VibeX or unrelated Browser Use upstream code.
 - The current repository's root package remains the upstream Browser Use package. Do not rename it or alter its
   packaging metadata as part of this work.
 
+## Safety policy layer
+- `nour_ai_core.policy.ActionPolicy` classifies tool intents before adapter execution.
+- Read-only operations and narrowly scoped local operations are allowed; consequential operations and unknown tools fail closed to explicit approval.
+- Requests to bypass CAPTCHA/MFA, steal credentials, disable security controls or evade OS permissions are denied even if an approval flag is supplied.
+- This is a policy primitive, not yet wired into the legacy agent/server; Claude must integrate it at the final execution boundary and test every tool path.
+
 ## Claude continuation — required next work
 1. Read this file and inspect the current branch before editing. Preserve all existing functionality.
 2. Integrate `TaskStore` into `nour-ai-web/server.py` and the task API. Persist task creation, state, checkpoints,

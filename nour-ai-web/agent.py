@@ -46,7 +46,8 @@ ROLES = {
 	'general': list(TOOLS),
 }
 # Tools that run without asking. write_file is added only when it creates a new file.
-SAFE = {'list_files', 'read_file', 'make_folder', 'list_windows', 'read_screen', 'browser_read', 'look'}
+# Only read-only inspection is automatic. Every filesystem mutation requires user approval.
+SAFE = {'list_files', 'read_file', 'list_windows', 'read_screen', 'browser_read', 'look'}
 PLANNER = """Split the user's task into at most 5 steps for these agents:
 files (read and write files, remember facts), browser (websites), windows (desktop programs), system (commands, open programs).
 Reply with JSON only: {"steps": [{"agent": "files", "task": "..."}]}. Use one step when the task is simple."""
@@ -253,7 +254,7 @@ class Task:
 
 	def needs_approval(self, tool, args):
 		if tool == 'write_file':
-			return self.path(args['path']).exists()
+			return True
 		return tool not in SAFE
 
 	def ui(self):

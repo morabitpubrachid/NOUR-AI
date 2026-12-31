@@ -75,6 +75,31 @@ def agent_state():
 	return state
 
 
+def agent_command(name, body):
+	"""What the web page and a paired phone may ask the agent; returns (HTTP status, reply)."""
+	if name == 'state':
+		return 200, agent_state()
+	with lock:
+		if name == 'start':
+			goal = str(body.get('goal', '')).strip()
+			if not goal:
+				return 400, {'error': 'empty goal'}
+			if TASK_STORE.list(statuses=('queued', 'running')):
+				return 409, {'error': 'a task is already running'}
+			TASK_STORE.enqueue(goal)
+			return 200, agent_state()
+		if task and name == 'decide':
+			accepted = task.decide(body.get('id'), body.get('allow') is True)
+			return (200 if accepted else 409), agent_state()
+		if name == 'cancel':
+			for record in TASK_STORE.list(statuses=('queued', 'running'), limit=1000):
+				TASK_STORE.cancel(record.task_id)
+			if task:
+				task.cancel()
+			return 200, agent_state()
+	return 404, {'error': 'not found'}
+
+
 def start_worker():
 	worker = Worker(TASK_STORE, run_task, worker_id='local-' + secrets.token_hex(4), idle_sleep=0.3, max_idle_sleep=1.0)
 	threading.Thread(target=worker.run_forever, daemon=True).start()
@@ -204,25 +229,9 @@ class H(BaseHTTPRequestHandler):
 			body = self.body()
 		except (ValueError, json.JSONDecodeError) as error:
 			return self.reply(400, {'error': f'bad JSON: {error}'})
-		with lock:
-			if self.path == '/agent/start':
-				goal = str(body.get('goal', '')).strip()
-				if not goal:
-					return self.reply(400, {'error': 'empty goal'})
-				if TASK_STORE.list(statuses=('queued', 'running')):
-					return self.reply(409, {'error': 'a task is already running'})
-				TASK_STORE.enqueue(goal)
-				return self.reply(200, agent_state())
-			if task and self.path == '/agent/decide':
-				accepted = task.decide(body.get('id'), body.get('allow') is True)
-				return self.reply(200 if accepted else 409, agent_state())
-			if self.path == '/agent/cancel':
-				for record in TASK_STORE.list(statuses=('queued', 'running'), limit=1000):
-					TASK_STORE.cancel(record.task_id)
-				if task:
-					task.cancel()
-				return self.reply(200, agent_state())
-		return self.reply(404, {'error': 'not found'})
+		if not self.path.startswith('/agent/'):
+			return self.reply(404, {'error': 'not found'})
+		return self.reply(*agent_command(self.path.removeprefix('/agent/'), body))
 
 	def do_GET(self):
 		if not self.local():
@@ -276,4 +285,8 @@ if __name__ == '__main__':
 	server = ThreadingHTTPServer(('127.0.0.1', 8787), H)  # fails first if NOUR is already running
 	print('NOUR AI (افتح هاد الرابط بالضبط): http://127.0.0.1:8787/#token=' + TOKEN, flush=True)
 	start_worker()
+	if os.environ.get('NOUR_LAN') == '1':
+		import remote
+
+		remote.show(remote.start(agent_command, LLM, DATA_HOME, VAULT)[1])
 	server.serve_forever()

@@ -75,6 +75,14 @@ def run_task(goal, field, then=None):
 		time.sleep(4)
 		lines = [x.split(': ', 1)[-1] for x in adb('logcat', '-d', '-s', 'NOUR:V').splitlines() if ' NOUR ' in x]
 		if any(x.startswith('result: ') for x in lines):
+			time.sleep(2)
+			adb('shell', 'uiautomator', 'dump', '/sdcard/nour-ui.xml')
+			ui = adb('shell', 'cat', '/sdcard/nour-ui.xml')
+			final_text = next(x[len('result: '):] for x in reversed(lines) if x.startswith('result: '))
+			if final_text not in ui:
+				diagnose()
+				fail('the task finished in the service but its final answer was not shown in the chat')
+			print('CHAT RESULT VERIFIED: final answer is visible in NOUR AI conversation', flush=True)
 			return lines
 		asked = sum(x.startswith('approval: ') for x in lines)
 		if asked > approved:

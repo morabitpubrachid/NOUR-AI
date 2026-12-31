@@ -13,7 +13,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from emu import adb, center, enable_service, fail, press_allow
+from emu import adb, center, enable_service, ensure_task_mode, fail, press_allow
 
 WEB = Path(__file__).resolve().parent.parent / 'nour-ai-web'
 CLEAR_TASK = '0x10008000'  # a fresh activity with an empty task field
@@ -50,7 +50,7 @@ def run_chat(prompt, field):
     """A plain greeting must receive a model answer in the chat without entering task mode."""
     open_nour()
     adb('shell', 'input', 'tap', *field)
-    adb('shell', 'input', 'text', prompt)
+    adb('shell', 'input', 'text', prompt.replace(' ', '%s'))
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
     time.sleep(2)
     start = center('إرسال')
@@ -84,8 +84,7 @@ def run_task(goal, field, then=None):
 	# A long task makes the field taller and pushes the button down, so find it now. uiautomator suspends
 	# accessibility services while it dumps; give NOUR's a moment to come back.
 	# This scenario deliberately tests phone control, so explicitly enable task mode.
-	adb('shell', 'input', 'tap', *center('وضع المهام'))
-	time.sleep(1)
+	ensure_task_mode()
 	start = center('إرسال')  # chat-first composer submit button
 	time.sleep(5)
 	adb('logcat', '-c')

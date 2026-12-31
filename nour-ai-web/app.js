@@ -2,8 +2,17 @@ const $=s=>document.querySelector(s);
 const status=$('#status'),chat=$('#chat'),form=$('#composer'),promptBox=$('#prompt'),send=$('#send');
 let model='',history=[],busy=false,session=0,abort=null,messageTotal=0,sessionChars=0;
 let attachments=[];
-const MAX_FILE_BYTES=1024*1024,MAX_ATTACHMENTS=5;
+const MAX_FILE_BYTES=5*1024*1024,MAX_ATTACHMENTS=5;
 const TEXT_FILE_EXTENSIONS=new Set(['txt','md','csv','json','js','py','html','css','xml','yaml','yml','log','ts','tsx','jsx','sql']);
+let pdfjsPromise=null;
+async function extractPdfText(file){
+ if(!pdfjsPromise)pdfjsPromise=import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs');
+ const pdfjs=await pdfjsPromise;pdfjs.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
+ const data=new Uint8Array(await file.arrayBuffer()),pdf=await pdfjs.getDocument({data}).promise;
+ const pages=[];for(let n=1;n<=Math.min(pdf.numPages,40);n++){const page=await pdf.getPage(n),content=await page.getTextContent();pages.push('صفحة '+n+': '+content.items.map(x=>x.str||'').join(' '));}
+ return pages.join('\\n\\n').slice(0,120000);
+}
+function readDataUrl(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error('file read failed'));reader.readAsDataURL(file)})}
 const STORAGE_KEY='nour-ai-conversations-v1';
 let conversations=loadConversations(),activeConversationId=null;
 function loadConversations(){try{const value=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');return Array.isArray(value)?value.filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.messages)).slice(0,30):[]}catch{return []}}
@@ -67,12 +76,15 @@ $('#attach').addEventListener('click',()=>$('#file-input').click());
 $('#file-input').addEventListener('change',async e=>{
  const chosen=Array.from(e.target.files||[]);e.target.value='';
  for(const file of chosen){
-  const ext=(file.name.split('.').pop()||'').toLowerCase();
+  const ext=(file.name.split('.').pop()||'').toLowerCase(),isImage=file.type.startsWith('image/'),isPdf=ext==='pdf';
   if(attachments.length>=MAX_ATTACHMENTS){bubble('يمكنك إرفاق خمسة ملفات كحد أقصى في الرسالة.','assistant');break;}
-  if(!TEXT_FILE_EXTENSIONS.has(ext)){bubble('الملف '+file.name+' غير مدعوم حالياً. أرفق ملفاً نصياً مثل TXT أو PDF؟ (PDF غير مدعوم بعد)','assistant');continue;}
-  if(file.size>MAX_FILE_BYTES){bubble('الملف '+file.name+' أكبر من 1 MB.','assistant');continue;}
-  try{attachments.push({name:file.name,text:await file.text(),size:file.size});}
-  catch{bubble('تعذرت قراءة الملف '+file.name+'.','assistant');}
+  if(!isImage&&!isPdf&&!TEXT_FILE_EXTENSIONS.has(ext)){bubble('نوع الملف '+file.name+' غير مدعوم حالياً.','assistant');continue;}
+  if(file.size>MAX_FILE_BYTES){bubble('الملف '+file.name+' أكبر من 5 MB.','assistant');continue;}
+  try{
+   if(isImage)attachments.push({name:file.name,type:'image',dataUrl:await readDataUrl(file),size:file.size,mime:file.type});
+   else if(isPdf){const text=await extractPdfText(file);attachments.push({name:file.name,type:'text',text:text||'[لم يتم العثور على نص قابل للاستخراج؛ قد يكون PDF ممسوحاً ضوئياً.]',size:file.size});}
+   else attachments.push({name:file.name,type:'text',text:await file.text(),size:file.size});
+  }catch(error){bubble('تعذرت قراءة '+file.name+': '+error.message,'assistant');}
  }
  renderAttachments();
 });
@@ -80,7 +92,7 @@ function renderAttachments(){
  const list=$('#attachment-list');list.replaceChildren();
  attachments.forEach((file,index)=>{
   const item=document.createElement('div');item.className='attachment-chip';
-  const name=document.createElement('span');name.textContent=file.name+' · '+Math.max(1,Math.round(file.size/1024))+' KB';
+  const name=document.createElement('span');name.textContent=(file.type==='image'?'🖼 ':'')+file.name+' · '+Math.max(1,Math.round(file.size/1024))+' KB';
   const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','حذف '+file.name);
   remove.addEventListener('click',()=>{attachments.splice(index,1);renderAttachments()});
   item.append(name,remove);list.append(item);
@@ -97,13 +109,23 @@ $('#tasks-nav').addEventListener('click',()=>{
  promptBox.focus();
 });
 form.addEventListener('submit',async e=>{
- e.preventDefault();const value=promptBox.value.trim();if((!value&&!attachments.length)||busy)return;const files=attachments.slice();attachments=[];renderAttachments();const fileContext=files.map(f=>'[الملف المرفق: '+f.name+']\n'+f.text).join('\n\n');const requestText=(value||'حلل الملفات المرفقة ولخص محتواها.')+(fileContext?'\n\nمحتوى الملفات المرفقة:\n'+fileContext:'');busy=true;promptBox.value='';$('#intro').hidden=true;updateTitle(value||files.map(f=>f.name).join(', '));bubble((value||'راجع الملفات المرفقة.')+(files.length?'\n\nالمرفقات: '+files.map(f=>f.name).join('، '):''),'user');messageTotal++;sessionChars+=requestText.length;updateCounters();send.disabled=true;const wait=bubble('NOUR AI يفكر…','assistant');
+ e.preventDefault();const value=promptBox.value.trim();if((!value&&!attachments.length)||busy)return;
+ const files=attachments.slice();attachments=[];renderAttachments();
+ const textFiles=files.filter(f=>f.type!=='image'),imageFiles=files.filter(f=>f.type==='image');
+ const fileContext=textFiles.map(f=>'[الملف المرفق: '+f.name+']\\n'+f.text).join('\\n\\n');
+ const requestText=(value||'حلل الملفات المرفقة ولخص محتواها.')+(fileContext?'\\n\\nمحتوى الملفات المرفقة:\\n'+fileContext:'')+(imageFiles.length?'\\n\\nحلل الصور المرفقة وأجب عن طلبي.':'');
+ busy=true;promptBox.value='';$('#intro').hidden=true;updateTitle(value||files.map(f=>f.name).join(', '));
+ bubble((value||'راجع الملفات المرفقة.')+(files.length?'\\n\\nالمرفقات: '+files.map(f=>f.name).join('، '):''),'user');
+ messageTotal++;sessionChars+=requestText.length;updateCounters();send.disabled=true;const wait=bubble('NOUR AI يفكر…','assistant');
  const current=session,question={role:'user',content:requestText};
  if(!activeConversationId)activeConversationId='c-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
  history.push(question);persistCurrent();
  try{
   if($('#agent-mode').checked){await runTask(value,wait);if(current===session){history.push({role:'assistant',content:wait.textContent});persistCurrent();messageTotal++;sessionChars+=wait.textContent.length;updateCounters()}return}
-  abort=new AbortController();const answer=await ask(history);wait.textContent=answer||'لم يصل رد من النموذج.';
+  abort=new AbortController();
+  const multimodalContent=[{type:'text',text:requestText},...imageFiles.map(f=>({type:'image_url',image_url:{url:f.dataUrl}}))];
+  const requestHistory=imageFiles.length?[...history.slice(0,-1),{role:'user',content:multimodalContent}]:history;
+  const answer=await ask(requestHistory);wait.textContent=answer||'لم يصل رد من النموذج.';
   if(answer){say(answer);if(current===session){history.push({role:'assistant',content:answer});persistCurrent();messageTotal++;sessionChars+=answer.length;updateCounters()}}
  }catch(err){wait.textContent=err.name==='AbortError'?'توقف.':'فشل الاتصال بالمحرك المحلي: '+err.message+' — تأكد من تشغيل النموذج المحلي.'}
  finally{busy=false;send.disabled=false;chat.scrollTop=chat.scrollHeight}

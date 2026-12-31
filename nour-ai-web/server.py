@@ -351,7 +351,17 @@ class H(BaseHTTPRequestHandler):
 
 	def proxy(self, method):
 		path = self.path[4:]
-		data = self.rfile.read(int(self.headers.get('Content-Length', '0'))) if method == 'POST' else None
+		data = None
+		if method == 'POST':
+			try:
+				length = int(self.headers.get('Content-Length', '0'))
+			except ValueError:
+				return self.reply(400, {'error': {'message': 'invalid content length'}})
+			if length < 0 or length > 40 * 1024 * 1024:
+				return self.reply(413, {'error': {'message': 'chat request exceeds the 40 MB limit'}})
+			data = self.rfile.read(length)
+			if len(data) != length:
+				return self.reply(400, {'error': {'message': 'incomplete request body'}})
 		try:
 			with urlopen(
 				Request(LLM + path, data=data, method=method, headers={'Content-Type': 'application/json'}),

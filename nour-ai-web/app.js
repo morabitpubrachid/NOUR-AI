@@ -123,3 +123,52 @@ $('#export-chat').addEventListener('click',()=>{
  const content=history.map(x=>(x.role==='user'?'## أنت':'## NOUR AI')+'\\n\\n'+String(x.content||'')).join('\\n\\n---\\n\\n');
  const blob=new Blob([content],{type:'text/markdown;charset=utf-8'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='nour-ai-conversation.md';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
 });
+
+const PROJECTS_KEY='nour-ai-projects-v1',ARTIFACT_KEY='nour-ai-artifacts-v1';
+let projects=readStore(PROJECTS_KEY,[]),artifacts=readStore(ARTIFACT_KEY,[]);
+function readStore(key,fallback){try{const value=JSON.parse(localStorage.getItem(key)||'null');return Array.isArray(value)?value:fallback}catch{return fallback}}
+function writeStore(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{bubble('تعذر الحفظ في مساحة تخزين المتصفح.','assistant');return false}}
+function showStudio(view){
+ $('#intro').hidden=true;$('#chat').hidden=true;$('#approval').hidden=true;$('#studio').hidden=false;
+ $('#projects-view').hidden=view!=='projects';$('#artifacts-view').hidden=view!=='artifacts';
+ $('#studio-title').textContent=view==='projects'?'المشاريع':'Artifacts';
+ document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+ (view==='projects'?$('#projects-nav'):$('#artifacts-nav')).classList.add('active');
+ if(view==='projects')renderProjects();else loadArtifact();
+ closeSidebar();
+}
+function renderProjects(){
+ const list=$('#project-list');list.replaceChildren();
+ projects.forEach((project,index)=>{
+  const card=document.createElement('article');card.className='project-card';
+  const title=document.createElement('b');title.textContent=project.name;
+  const date=document.createElement('small');date.textContent='آخر تحديث: '+new Date(project.updatedAt).toLocaleString();
+  const open=document.createElement('button');open.type='button';open.textContent='فتح في المحادثة';open.addEventListener('click',()=>{newChat();promptBox.value='ساعدني في العمل على مشروع '+project.name+'، وأنشئ خطة واحتفظ بسياق هذا المشروع.';promptBox.focus();});
+  const remove=document.createElement('button');remove.type='button';remove.textContent='حذف';remove.addEventListener('click',()=>{if(!confirm('حذف المشروع؟'))return;projects.splice(index,1);writeStore(PROJECTS_KEY,projects);renderProjects()});
+  card.append(title,date,open,remove);list.append(card);
+ });
+ if(!projects.length){const empty=document.createElement('p');empty.className='studio-note';empty.textContent='لا توجد مشاريع بعد. أنشئ مشروعاً لتنظيم عملك.';list.append(empty)}
+}
+$('#projects-nav').addEventListener('click',()=>showStudio('projects'));
+$('#artifacts-nav').addEventListener('click',()=>showStudio('artifacts'));
+$('#studio-close').addEventListener('click',()=>{$('#studio').hidden=true;$('#chat').hidden=false;$('#intro').hidden=history.length>0;document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));closeSidebar()});
+$('#project-create').addEventListener('click',()=>{
+ const name=$('#project-name').value.trim();if(!name){$('#project-name').focus();return}
+ projects.unshift({id:'p-'+Date.now(),name,createdAt:Date.now(),updatedAt:Date.now()});projects=projects.slice(0,100);
+ if(writeStore(PROJECTS_KEY,projects)){$('#project-name').value='';renderProjects()}
+});
+const DEFAULT_ARTIFACT='<!doctype html>\n<html lang="ar" dir="rtl">\n<meta charset="utf-8">\n<title>أول Artifact</title>\n<style>body{font:16px system-ui;margin:40px;background:#f6f4ef;color:#292923}main{max-width:650px;margin:auto;background:white;padding:28px;border-radius:16px}button{padding:10px 16px;border:0;border-radius:8px;background:#b96f50;color:white}</style>\n<main><h1>مرحباً بك في NOUR AI</h1><p>هذا أول Artifact تفاعلي. عدّل الكود ثم حدّث المعاينة.</p><button onclick="document.querySelector(\\'p\\').textContent=\\'تم تشغيل التفاعل بنجاح!\\'">جرّب التفاعل</button></main>\n</html>';
+function loadArtifact(){
+ const item=artifacts[0];$('#artifact-name').value=item?.name||'artifact.html';$('#artifact-code').value=item?.code||DEFAULT_ARTIFACT;previewArtifact();
+}
+function previewArtifact(){$('#artifact-preview-frame').srcdoc=$('#artifact-code').value}
+$('#artifact-preview').addEventListener('click',previewArtifact);
+$('#artifact-save').addEventListener('click',()=>{
+ const item={id:'a-'+Date.now(),name:$('#artifact-name').value.trim()||'artifact.html',code:$('#artifact-code').value,updatedAt:Date.now()};
+ artifacts=[item,...artifacts.filter(x=>x.name!==item.name)].slice(0,30);
+ if(writeStore(ARTIFACT_KEY,artifacts))bubble('تم حفظ Artifact محلياً.','assistant');
+});
+$('#artifact-download').addEventListener('click',()=>{
+ const blob=new Blob([$('#artifact-code').value],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download=$('#artifact-name').value.trim()||'artifact.html';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+});

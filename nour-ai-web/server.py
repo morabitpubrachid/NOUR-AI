@@ -23,6 +23,7 @@ if str(REPO_ROOT) not in sys.path:
 if str(ROOT) not in sys.path:
 	sys.path.insert(0, str(ROOT))
 
+import stt
 from agent import Task, check_model_url, close_browser
 
 from nour_ai_core import locker
@@ -279,9 +280,29 @@ class H(BaseHTTPRequestHandler):
 			'available_at': record.available_at,
 		}
 
+	def speech(self, method):
+		if method == 'GET':
+			return self.reply(200, {'available': stt.available()})
+		try:
+			length = int(self.headers.get('Content-Length', '0'))
+		except ValueError:
+			length = -1
+		if not 0 < length <= 10 * 1024 * 1024:
+			return self.reply(413, {'error': 'recording is empty or too large'})
+		audio = self.rfile.read(length)
+		if not stt.available():
+			return self.reply(501, {'error': 'faster-whisper is not installed'})
+		language = urlsplit(self.path).query.removeprefix('lang=')[:2]
+		try:
+			return self.reply(200, {'text': stt.transcribe(audio, language)})
+		except Exception as error:  # a model download or audio decoding failure is reported, not a crash
+			return self.reply(500, {'error': f'speech recognition failed: {error}'})
+
 	def agent(self, method):
 		if not self.require_token():
 			return
+		if urlsplit(self.path).path == '/agent/stt':
+			return self.speech(method)
 		if method == 'GET' and self.path == '/agent/state':
 			return self.reply(200, agent_state())
 		if method != 'POST':

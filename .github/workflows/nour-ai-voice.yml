@@ -1,0 +1,28 @@
+name: Real speech NOUR AI
+on:
+  push:
+    branches: [nour-ai-phone-app]
+    paths: ["nour-ai-web/*.py", "nour-ai-web/voice.js", ".github/workflows/nour-ai-voice.yml"]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  voice:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright cryptography faster-whisper
+      - if: runner.os == 'Linux'
+        run: |
+          python -m playwright install chrome
+          sudo apt-get update -q && sudo apt-get install -y -q espeak-ng
+      - run: python nour-ai-web/voice_real.py

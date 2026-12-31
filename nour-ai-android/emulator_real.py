@@ -56,7 +56,7 @@ def run_task(goal, field, then=None):
 	time.sleep(2)
 	# A long task makes the field taller and pushes the button down, so find it now. uiautomator suspends
 	# accessibility services while it dumps; give NOUR's a moment to come back.
-	start = center('ابدا المهمة')
+	start = center('إرسال')  # chat-first composer submit button
 	time.sleep(5)
 	adb('logcat', '-c')
 	adb('shell', 'input', 'tap', *start)

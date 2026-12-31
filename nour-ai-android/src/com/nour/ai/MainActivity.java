@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     root.addView(tabs);
     scroll=new ScrollView(this); scroll.setFillViewport(true); messages=new LinearLayout(this); messages.setOrientation(1); messages.setPadding(dp(2),dp(8),dp(2),dp(12)); scroll.addView(messages); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
     addMessage("السلام عليكم! أنا NOUR AI. اكتب رسالتك لنبدأ.",false);
+    restoreHistory();
     LinearLayout meta=new LinearLayout(this); meta.setGravity(Gravity.CENTER_VERTICAL); meta.setPadding(dp(4),dp(4),dp(4),dp(5));
     engineLabel=new TextView(this); engineLabel.setText("● المحرك المحلي"); engineLabel.setTextColor(Color.rgb(150,143,129)); engineLabel.setTextSize(10); meta.addView(engineLabel,new LinearLayout.LayoutParams(0,-2,1));
     counters=new TextView(this); counters.setText("0 رسالة · 0 رمز تقريباً"); counters.setTextColor(muted); counters.setTextSize(10); meta.addView(counters); root.addView(meta);
@@ -72,7 +73,7 @@ public class MainActivity extends Activity {
   private void showSidebar(){
     final String[] items={"＋  محادثة جديدة","⚙  الإعدادات","◉  حالة الاتصال"};
     new AlertDialog.Builder(this).setTitle("NOUR AI").setItems(items,(d,which)->{
-      if(which==0){messages.removeAllViews();messageCount=0;tokenEstimate=0;addMessage("بدأنا محادثة جديدة. كيف نقدر نعاونك؟",false);updateCounters();}
+      if(which==0){getPreferences(0).edit().remove("chatHistory").apply();messages.removeAllViews();messageCount=0;tokenEstimate=0;addMessage("بدأنا محادثة جديدة. كيف نقدر نعاونك؟",false);updateCounters();}
       else if(which==1)settings();
       else {
         String local="المحرك المحلي: "+localServer;
@@ -88,11 +89,33 @@ public class MainActivity extends Activity {
     String label=mode==0?"بسيط · محلي":(cloudServer.isEmpty()?"Cloud · غير مهيأ":(mode==1?"Cloud متاح":"Cloud + بسيط"));
     status.setText(label); if(engineLabel!=null)engineLabel.setText(cloudServer.isEmpty()?"● المحرك المحلي":"● المحلي  ·  Cloud");
   }
+  private void saveHistory(String text,boolean user){
+    SharedPreferences p=getPreferences(0);
+    String old=p.getString("chatHistory","");
+    String line=(user?"U:":"A:")+text.replace('\n',' ').replace('|',' ')+'\n';
+    String all=old+line;
+    if(all.length()>12000)all=all.substring(all.length()-12000);
+    p.edit().putString("chatHistory",all).apply();
+  }
+  private void restoreHistory(){
+    String saved=getPreferences(0).getString("chatHistory","");
+    if(saved.isEmpty())return;
+    messages.removeAllViews();messageCount=0;tokenEstimate=0;
+    for(String line:saved.split("\n")){
+      if(line.length()<3)continue;
+      boolean user=line.startsWith("U:");String value=line.substring(2);
+      TextView b=new TextView(this);b.setText(value);b.setTextColor(user?Color.WHITE:Color.rgb(55,53,48));b.setTextSize(15);b.setPadding(dp(14),dp(11),dp(14),dp(11));
+      android.graphics.drawable.GradientDrawable bubble=new android.graphics.drawable.GradientDrawable();bubble.setColor(user?Color.rgb(190,105,75):Color.rgb(241,239,233));bubble.setCornerRadius(dp(16));b.setBackground(bubble);
+      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.width=(int)(getResources().getDisplayMetrics().widthPixels*.84);lp.gravity=user?Gravity.RIGHT:Gravity.LEFT;lp.setMargins(dp(2),dp(5),dp(2),dp(5));messages.addView(b,lp);
+      messageCount++;tokenEstimate+=Math.max(1,value.length()/4);
+    }
+    updateCounters();scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+  }
   private void addMessage(String text,boolean user){
     TextView b=new TextView(this); b.setText(text); b.setTextColor(user?Color.WHITE:Color.rgb(55,53,48)); b.setTextSize(15); b.setLineSpacing(dp(3),1f); b.setPadding(dp(14),dp(11),dp(14),dp(11));
     android.graphics.drawable.GradientDrawable bubble=new android.graphics.drawable.GradientDrawable(); bubble.setColor(user?Color.rgb(190,105,75):Color.rgb(241,239,233)); bubble.setCornerRadius(dp(16)); b.setBackground(bubble);
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2); lp.width=(int)(getResources().getDisplayMetrics().widthPixels*.84); lp.gravity=user?Gravity.RIGHT:Gravity.LEFT; lp.setMargins(dp(2),dp(5),dp(2),dp(5)); messages.addView(b,lp);
-    if(!text.startsWith("بدأت المهمة")){messageCount++;tokenEstimate+=Math.max(1,text.length()/4);updateCounters();}
+    if(!text.startsWith("بدأت المهمة")){messageCount++;tokenEstimate+=Math.max(1,text.length()/4);updateCounters();saveHistory(text,user);}
     scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
   }
   private void sendTask(){

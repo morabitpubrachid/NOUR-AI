@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
   }
   private int messageCount=0, tokenEstimate=0;
   private TextView counters, engineLabel, welcome, hint;
+  private LinearLayout suggestions;
   private CheckBox taskMode;
   private Spinner languagePicker;
   private void build(){
@@ -58,6 +59,12 @@ public class MainActivity extends Activity {
     View line=new View(this); line.setBackgroundColor(Color.rgb(231,228,220)); root.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
     welcome=new TextView(this); welcome.setText("✳\n\nأهلاً بك، كيف نقدر نعاونك؟\nفكّر، اسأل، خطّط، وخدم مع NOUR AI."); welcome.setTextColor(ink); welcome.setTextSize(19); welcome.setGravity(Gravity.CENTER); welcome.setLineSpacing(dp(4),1f); welcome.setPadding(dp(6),dp(22),dp(6),dp(18)); root.addView(welcome);
     hint=new TextView(this); hint.setText("شنو بغيتي نديرو اليوم؟"); hint.setTextColor(muted); hint.setTextSize(12); hint.setGravity(Gravity.CENTER); hint.setPadding(0,0,0,dp(8)); root.addView(hint);
+    HorizontalScrollView suggestionScroll=new HorizontalScrollView(this);suggestionScroll.setHorizontalScrollBarEnabled(false);
+    suggestions=new LinearLayout(this);suggestions.setGravity(Gravity.CENTER_VERTICAL);
+    addSuggestion("✧  شرح وتعلّم","شرح ليا فكرة معقدة بطريقة بسيطة",ink,muted);
+    addSuggestion("⌘  تنظيم المهام","عاونّي نخطط لمهمة ونقسمها لخطوات",ink,muted);
+    addSuggestion("✎  الكتابة","كتب ليا مسودة رسالة احترافية",ink,muted);
+    suggestionScroll.addView(suggestions);root.addView(suggestionScroll,new LinearLayout.LayoutParams(-1,dp(72)));
     LinearLayout tabs=new LinearLayout(this); tabs.setGravity(Gravity.CENTER); tabs.setPadding(0,dp(2),0,dp(12));
     String[] names={"بسيط","Cloud","Cloud + بسيط"};
     for(int i=0;i<3;i++){final int n=i; Button x=new Button(this); x.setText(names[i]); x.setTextSize(11); x.setAllCaps(false); x.setTextColor(ink); x.setPadding(dp(1),0,dp(1),0); x.setBackgroundColor(Color.rgb(241,239,233)); x.setOnClickListener(v->setMode(n)); modes[i]=x; LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(42),1); p.setMargins(dp(3),0,dp(3),0); tabs.addView(x,p);}
@@ -84,12 +91,18 @@ public class MainActivity extends Activity {
     Button stop=new Button(this); stop.setText("■ إيقاف"); stop.setTextSize(10); stop.setAllCaps(false); stop.setTextColor(muted); stop.setBackgroundColor(Color.TRANSPARENT); stop.setOnClickListener(v->{if(NourService.instance!=null){NourService.instance.cancelFromUi();addMessage("طلبت إيقاف المهمة.",false);}}); bottom.addView(stop); root.addView(bottom);
     setContentView(root);
   }
+  private void addSuggestion(String label,String prompt,int ink,int muted){
+    Button card=new Button(this);card.setText(label);card.setAllCaps(false);card.setTextSize(11);card.setTextColor(ink);card.setPadding(dp(9),0,dp(9),0);
+    android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(Color.WHITE);bg.setCornerRadius(dp(12));bg.setStroke(dp(1),Color.rgb(233,230,223));card.setBackground(bg);
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(132),dp(54));lp.setMargins(dp(3),dp(3),dp(5),dp(3));suggestions.addView(card,lp);
+    card.setOnClickListener(v->{input.setText(prompt);input.setSelection(input.getText().length());input.requestFocus();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);});
+  }
   private void showSidebar(){
     final Dialog drawer=new Dialog(this);
     LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(20),dp(28),dp(16),dp(18));panel.setBackgroundColor(Color.rgb(250,249,246));
     TextView heading=new TextView(this);heading.setText("NOUR AI");heading.setTextSize(22);heading.setTypeface(null,1);heading.setTextColor(Color.rgb(48,47,43));heading.setPadding(dp(4),dp(8),0,dp(4));panel.addView(heading);
     TextView sub=new TextView(this);sub.setText("مساعدك الذكي");sub.setTextSize(12);sub.setTextColor(Color.rgb(130,127,118));sub.setPadding(dp(4),0,0,dp(24));panel.addView(sub);
-    addDrawerItem(panel,"＋","محادثة جديدة",()->{getPreferences(0).edit().remove("chatHistory").apply();messages.removeAllViews();messageCount=0;tokenEstimate=0;welcome.setVisibility(View.VISIBLE);hint.setVisibility(View.VISIBLE);addMessage("بدأنا محادثة جديدة. كيف نقدر نعاونك؟",false);updateCounters();drawer.dismiss();});
+    addDrawerItem(panel,"＋","محادثة جديدة",()->{getPreferences(0).edit().remove("chatHistory").apply();messages.removeAllViews();messageCount=0;tokenEstimate=0;welcome.setVisibility(View.VISIBLE);hint.setVisibility(View.VISIBLE);suggestions.setVisibility(View.VISIBLE);addMessage("بدأنا محادثة جديدة. كيف نقدر نعاونك؟",false);updateCounters();drawer.dismiss();});
     addDrawerItem(panel,"⚙","الإعدادات",()->{drawer.dismiss();settings();});
     addDrawerItem(panel,"◉","حالة الاتصال",()->{drawer.dismiss();String local="المحرك المحلي: "+localServer;String cloud=cloudServer.isEmpty()?"Cloud: غير مهيأ":"Cloud: "+cloudServer;new AlertDialog.Builder(this).setTitle("حالة NOUR AI").setMessage(local+"\n"+cloud+"\n\nظهور العنوان لا يعني أن النموذج شغال؛ حالة الاتصال كتتأكد عند إرسال الرسالة.").setPositiveButton("حسناً",null).show();});
     View divider=new View(this);divider.setBackgroundColor(Color.rgb(231,228,220));LinearLayout.LayoutParams dpLine=new LinearLayout.LayoutParams(-1,dp(1));dpLine.topMargin=dp(16);dpLine.bottomMargin=dp(14);panel.addView(divider,dpLine);
@@ -125,7 +138,7 @@ public class MainActivity extends Activity {
   private void restoreHistory(){
     String saved=getPreferences(0).getString("chatHistory","");
     if(saved.isEmpty())return;
-    welcome.setVisibility(View.GONE); hint.setVisibility(View.GONE);
+    welcome.setVisibility(View.GONE); hint.setVisibility(View.GONE); suggestions.setVisibility(View.GONE);
     messages.removeAllViews();messageCount=0;tokenEstimate=0;
     for(String line:saved.split("\n")){
       if(line.length()<3)continue;

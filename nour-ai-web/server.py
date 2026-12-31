@@ -179,8 +179,10 @@ class H(BaseHTTPRequestHandler):
 			length = int(raw_length)
 		except ValueError:
 			raise ValueError('invalid content length')
-		if length < 0 or length > 1024 * 1024:
-			raise ValueError('request body too large')
+		# File attachments are sent as JSON (images may be base64 encoded).
+		# Allow bounded multimodal requests while keeping an explicit server-side cap.
+		if length < 0 or length > 40 * 1024 * 1024:
+			raise ValueError('request body too large (maximum 40 MB)')
 		raw = self.rfile.read(length)
 		value = json.loads(raw or b'{}')
 		if not isinstance(value, dict):

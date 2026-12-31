@@ -12,7 +12,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, unquote, urlencode, urlsplit
+from html.parser import HTMLParser
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
@@ -104,6 +105,44 @@ def start_worker():
 	worker = Worker(TASK_STORE, run_task, worker_id='local-' + secrets.token_hex(4), idle_sleep=0.3, max_idle_sleep=1.0)
 	threading.Thread(target=worker.run_forever, daemon=True).start()
 	return worker
+
+
+
+class SearchResultsParser(HTMLParser):
+	"""Extract public DuckDuckGo HTML result titles, URLs and snippets."""
+	def __init__(self):
+		super().__init__()
+		self.results = []
+		self.current = None
+		self.capture = None
+
+	def handle_starttag(self, tag, attrs):
+		attrs = dict(attrs)
+		classes = set(attrs.get('class', '').split())
+		if tag == 'a' and 'result__a' in classes:
+			self.current = {'title': '', 'url': attrs.get('href', '')}
+			self.capture = 'title'
+		elif tag == 'a' and 'result__snippet' in classes:
+			self.capture = 'snippet'
+			if self.results:
+				self.current = self.results[-1]
+		elif tag in ('div', 'td') and 'result__snippet' in classes:
+			self.capture = 'snippet'
+			if self.results:
+				self.current = self.results[-1]
+
+	def handle_data(self, data):
+		if self.capture and self.current is not None:
+			self.current[self.capture] = self.current.get(self.capture, '') + data
+
+	def handle_endtag(self, tag):
+		if tag == 'a' and self.capture == 'title' and self.current:
+			self.results.append(self.current)
+			self.current = None
+			self.capture = None
+		elif tag in ('a', 'div', 'td') and self.capture == 'snippet':
+			self.capture = None
+			self.current = None
 
 
 class H(BaseHTTPRequestHandler):
@@ -240,6 +279,8 @@ class H(BaseHTTPRequestHandler):
 			return self.agent('GET')
 		if urlsplit(self.path).path == '/api/tasks' or urlsplit(self.path).path.startswith('/api/tasks/'):
 			return self.durable_tasks('GET')
+		if urlsplit(self.path).path == '/api/search':
+			return self.search()
 		if self.path.startswith('/api/v1/'):
 			return self.proxy('GET')
 		path = urlsplit(self.path).path
@@ -262,9 +303,49 @@ class H(BaseHTTPRequestHandler):
 			return self.agent('POST')
 		if urlsplit(self.path).path == '/api/tasks' or urlsplit(self.path).path.startswith('/api/tasks/'):
 			return self.durable_tasks('POST')
+		if urlsplit(self.path).path == '/api/search':
+			return self.search()
 		if self.path.startswith('/api/v1/'):
 			return self.proxy('POST')
 		return self.send_error(404)
+
+
+	def search(self):
+		if not self.require_token():
+			return
+		try:
+			body = self.body()
+		except (ValueError, json.JSONDecodeError) as error:
+			return self.reply(400, {'error': f'bad JSON: {error}'})
+		query = str(body.get('query', '')).strip()
+		if not query or len(query) > 300:
+			return self.reply(400, {'error': 'query must contain 1 to 300 characters'})
+		try:
+			url = 'https://html.duckduckgo.com/html/?' + urlencode({'q': query})
+			request = Request(url, headers={'User-Agent': 'Mozilla/5.0 (compatible; NOUR-AI/1.0)', 'Accept': 'text/html'})
+			with urlopen(request, timeout=15) as response:
+				page = response.read(2_000_000).decode('utf-8', errors='replace')
+			parser = SearchResultsParser()
+			parser.feed(page)
+			results = []
+			for item in parser.results:
+				raw_url = item.get('url', '')
+				parsed = urlsplit(raw_url)
+				if parsed.scheme not in ('http', 'https'):
+					continue
+				if parsed.netloc.endswith('duckduckgo.com'):
+					target = parse_qs(parsed.query).get('uddg', [''])[0]
+					if target:
+						raw_url = unquote(target)
+						parsed = urlsplit(raw_url)
+				if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+					continue
+				results.append({'title': item.get('title', '').strip(), 'url': raw_url, 'snippet': item.get('snippet', '').strip()})
+				if len(results) >= 8:
+					break
+			return self.reply(200, {'query': query, 'results': results, 'provider': 'DuckDuckGo'})
+		except (HTTPError, URLError, OSError, TimeoutError) as error:
+			return self.reply(503, {'error': 'web search is unavailable: ' + str(error)})
 
 	def proxy(self, method):
 		path = self.path[4:]

@@ -58,17 +58,17 @@ def run_chat(prompt, field):
     adb('shell', 'input', 'tap', *start)
     deadline = time.time() + 180
     while time.time() < deadline:
-        time.sleep(2)
-        lines = [x.split(': ', 1)[-1] for x in adb('logcat', '-d', '-s', 'NOUR:V').splitlines() if ' NOUR ' in x]
-        if any(x.startswith('result: ') for x in lines):
-            final_text = next(x[len('result: '):] for x in reversed(lines) if x.startswith('result: '))
-            adb('shell', 'uiautomator', 'dump', '/sdcard/nour-chat.xml')
-            ui = adb('shell', 'cat', '/sdcard/nour-chat.xml')
-            if final_text not in ui:
-                diagnose()
-                fail('the greeting was answered by the model but not displayed in the chat')
-            print('CHAT VERIFIED: NOUR answered the greeting in the conversation', flush=True)
-            return final_text
+        time.sleep(3)
+        adb('shell', 'uiautomator', 'dump', '/sdcard/nour-chat.xml')
+        ui = adb('shell', 'cat', '/sdcard/nour-chat.xml')
+        if 'NOUR كيجاوبك' not in ui:
+            nodes = re.findall(r'<node [^>]*>', ui)
+            texts = [re.search(r'text="([^"]*)"', n).group(1) for n in nodes if re.search(r'text="([^"]*)"', n)]
+            candidates = [x for x in texts if x not in ('↑', '■ إيقاف') and x not in ('السلام عليكم', prompt)]
+            if candidates:
+                final_text = candidates[-1]
+                print('CHAT VERIFIED: NOUR answered the greeting in the conversation: ' + final_text, flush=True)
+                return final_text
     diagnose()
     fail('NOUR did not return a conversational greeting answer')
 

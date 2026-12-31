@@ -5,6 +5,8 @@ import android.content.*;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import android.graphics.Color;
 import android.view.*;
 import android.widget.*;
@@ -29,14 +31,17 @@ public class MainActivity extends Activity {
   private String localServer=LOCAL,cloudServer="",language="ar-MA";
   private boolean computerModel=false;
   private Link pairedLink;
+  private TextToSpeech tts;
+  private boolean speakReplies=false;
+  private String attachmentText="",attachmentName="";
 
   private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
   @Override public void onCreate(Bundle b){
     super.onCreate(b);
     SharedPreferences p=getPreferences(0);
     localServer=p.getString("server",LOCAL); cloudServer=p.getString("cloudServer","");
-    language=p.getString("language","ar-MA"); computerModel=p.getBoolean("computerModel",false);
-    mode=p.getInt("uiMode",0); pairedLink=link(); build(); setMode(mode); checkLocalEngine(); handleIntent(getIntent());
+    language=p.getString("language","ar-MA"); computerModel=p.getBoolean("computerModel",false); speakReplies=p.getBoolean("speakReplies",false);
+    mode=p.getInt("uiMode",0); pairedLink=link(); build(); tts=new TextToSpeech(this,result->{if(result==TextToSpeech.SUCCESS)tts.setLanguage(Locale.forLanguageTag(language));}); setMode(mode); checkLocalEngine(); handleIntent(getIntent());
   }
   private int messageCount=0, tokenEstimate=0;
   private TextView counters, engineLabel, welcome, hint;
@@ -67,8 +72,10 @@ public class MainActivity extends Activity {
     android.graphics.drawable.GradientDrawable edge=new android.graphics.drawable.GradientDrawable(); edge.setColor(Color.WHITE); edge.setCornerRadius(dp(18)); edge.setStroke(dp(1),Color.rgb(222,218,209)); compose.setBackground(edge);
     input=new EditText(this); input.setTextColor(ink); input.setHintTextColor(Color.rgb(160,155,145)); input.setHint("اكتب رسالتك إلى NOUR..."); input.setTextSize(15); input.setMinLines(2); input.setMaxLines(5); input.setPadding(dp(7),dp(6),dp(7),dp(6)); input.setBackgroundColor(Color.TRANSPARENT); compose.addView(input,new LinearLayout.LayoutParams(-1,-2));
     LinearLayout tools=new LinearLayout(this); tools.setGravity(Gravity.CENTER_VERTICAL);
-    Button mic=new Button(this); mic.setText("🎙"); mic.setTextSize(17); mic.setAllCaps(false); mic.setTextColor(ink); mic.setBackgroundColor(Color.TRANSPARENT); mic.setOnClickListener(v->listen()); tools.addView(mic,new LinearLayout.LayoutParams(dp(43),dp(42)));
-    languagePicker=new Spinner(this); languagePicker.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"الدارجة","العربية","Français","English"})); String[] codes={"ar-MA","ar-SA","fr-FR","en-US"}; for(int i=0;i<codes.length;i++)if(codes[i].equals(language))languagePicker.setSelection(i); languagePicker.setBackgroundColor(Color.TRANSPARENT); tools.addView(languagePicker,new LinearLayout.LayoutParams(dp(100),dp(42)));
+    Button attach=new Button(this); attach.setText("＋"); attach.setContentDescription("إرفاق ملف نصي"); attach.setTextSize(20); attach.setAllCaps(false); attach.setTextColor(ink); attach.setBackgroundColor(Color.TRANSPARENT); attach.setOnClickListener(v->pickAttachment()); tools.addView(attach,new LinearLayout.LayoutParams(dp(38),dp(42)));
+    Button mic=new Button(this); mic.setText("🎙"); mic.setTextSize(17); mic.setAllCaps(false); mic.setTextColor(ink); mic.setBackgroundColor(Color.TRANSPARENT); mic.setOnClickListener(v->listen()); tools.addView(mic,new LinearLayout.LayoutParams(dp(40),dp(42)));
+    languagePicker=new Spinner(this); languagePicker.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"الدارجة","العربية","Français","English"})); String[] codes={"ar-MA","ar-SA","fr-FR","en-US"}; for(int i=0;i<codes.length;i++)if(codes[i].equals(language))languagePicker.setSelection(i); languagePicker.setBackgroundColor(Color.TRANSPARENT); tools.addView(languagePicker,new LinearLayout.LayoutParams(dp(88),dp(42)));
+    CheckBox speak=new CheckBox(this); speak.setText("قراءة"); speak.setTextSize(10); speak.setTextColor(muted); speak.setChecked(speakReplies); speak.setOnCheckedChangeListener((v,checked)->{speakReplies=checked;getPreferences(0).edit().putBoolean("speakReplies",checked).apply();}); tools.addView(speak,new LinearLayout.LayoutParams(dp(66),dp(42)));
     taskMode=new CheckBox(this); taskMode.setText("وضع المهام"); taskMode.setTextSize(10); taskMode.setTextColor(muted); taskMode.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(190,105,75))); tools.addView(taskMode,new LinearLayout.LayoutParams(0,dp(42),1));
     Button send=new Button(this); send.setText("↑"); send.setContentDescription("إرسال"); send.setTextSize(23); send.setTextColor(Color.WHITE); send.setAllCaps(false); send.setBackgroundColor(Color.rgb(194,105,75)); send.setOnClickListener(v->sendTask()); tools.addView(send,new LinearLayout.LayoutParams(dp(48),dp(43)));
     compose.addView(tools); root.addView(compose);
@@ -138,12 +145,12 @@ public class MainActivity extends Activity {
     scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
   }
   private void sendTask(){
-    String task=input.getText().toString().trim(); if(task.isEmpty())return;
+    String typed=input.getText().toString().trim(); String task=typed; if(!attachmentText.isEmpty())task=(typed.isEmpty()?"حلل الملف المرفق وأجب عن محتواه.":typed)+"\n\n[الملف المرفق: "+attachmentName+"]\n"+attachmentText; if(task.isEmpty())return;
     String endpoint=mode==0?localServer:(mode==2&&cloudServer.trim().isEmpty()?localServer:cloudServer);
     if(mode==1&&(endpoint.trim().isEmpty()||!endpoint.startsWith("https://"))){addMessage("وضع Cloud مازال ما متهيّأش. دخل عنوان سيرفر Cloud آمن (HTTPS) من الإعدادات أولاً.",false);settings();return;}
     if(mode==2&&!cloudServer.trim().isEmpty()&&!cloudServer.startsWith("https://")){addMessage("عنوان Cloud خاصو يبدأ بـ HTTPS. راجع الإعدادات أو استعمل وضع بسيط.",false);settings();return;}
     welcome.setVisibility(View.GONE); hint.setVisibility(View.GONE);
-    addMessage(task,true); input.setText("");
+    addMessage(typed+(attachmentName.isEmpty()?"":"\n📎 "+attachmentName),true); input.setText(""); attachmentText="";attachmentName="";
     language=new String[]{"ar-MA","ar-SA","fr-FR","en-US"}[languagePicker.getSelectedItemPosition()];
     if(!taskMode.isChecked()){
       addMessage("NOUR كيجاوبك…",false);status.setText("كيحضّر الجواب…");
@@ -197,7 +204,7 @@ public class MainActivity extends Activity {
       final String result=answer;
       runOnUiThread(()->{
         if(messages.getChildCount()>0){View lastView=messages.getChildAt(messages.getChildCount()-1);if(lastView instanceof TextView&&((TextView)lastView).getText().toString().equals("NOUR كيجاوبك…"))messages.removeView(lastView);}
-        addMessage(result,false);status.setText(result.startsWith("ما قدرتش")?"المحرك غير متاح":"جاهز");
+        addMessage(result,false);status.setText(result.startsWith("ما قدرتش")?"المحرك غير متاح":"جاهز");if(speakReplies&&tts!=null){tts.setLanguage(Locale.forLanguageTag(language));tts.speak(result,TextToSpeech.QUEUE_FLUSH,null,"nour-reply");}
       });
     }).start();
   }
@@ -221,12 +228,28 @@ public class MainActivity extends Activity {
     if(i==null)return;
     if("com.nour.ai.TASK_RESULT".equals(i.getAction())){
       String result=i.getStringExtra("result");
-      if(result!=null&&!result.isEmpty()){addMessage(result,false);status.setText("جاهز");}
+      if(result!=null&&!result.isEmpty()){addMessage(result,false);status.setText("جاهز");if(speakReplies&&tts!=null)tts.speak(result,TextToSpeech.QUEUE_FLUSH,null,"nour-task-result");}
       i.setAction(null);i.removeExtra("result");
     }
     openedByLink(i);
   }
   @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleIntent(i);}
+  private void pickAttachment(){
+    Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");
+    pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","text/markdown","text/csv","application/json","text/x-python","text/html","application/xml"});
+    startActivityForResult(pick,2);
+  }
+  private void readAttachment(Intent data){
+    try{
+      android.net.Uri uri=data.getData();String name="ملف مرفق";
+      android.database.Cursor cursor=getContentResolver().query(uri,null,null,null,null);
+      if(cursor!=null){try{int index=cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);if(cursor.moveToFirst()&&index>=0)name=cursor.getString(index);}finally{cursor.close();}}
+      java.io.InputStream stream=getContentResolver().openInputStream(uri);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[8192];int n,total=0;
+      while((n=stream.read(buffer))!=-1){total+=n;if(total>1024*1024){stream.close();throw new java.io.IOException("الملف أكبر من 1 MB");}out.write(buffer,0,n);}stream.close();
+      attachmentText=new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);attachmentName=name;input.setHint("📎 "+name+" — اكتب سؤالك حول الملف");Toast.makeText(this,"تم إرفاق "+name,Toast.LENGTH_SHORT).show();
+    }catch(Exception e){Toast.makeText(this,"تعذر قراءة الملف: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+  }
+  @Override protected void onDestroy(){if(tts!=null){tts.stop();tts.shutdown();}super.onDestroy();}
   private void listen(){Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,language);try{startActivityForResult(i,1);}catch(Exception e){Toast.makeText(this,"ما كاينش تطبيق للتعرف على الصوت",1).show();}}
-  @Override protected void onActivityResult(int r,int c,Intent i){super.onActivityResult(r,c,i);if(r==1&&c==RESULT_OK&&i!=null){ArrayList<String>w=i.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(w!=null&&!w.isEmpty())input.setText(w.get(0));}}
+  @Override protected void onActivityResult(int r,int c,Intent i){super.onActivityResult(r,c,i);if(c!=RESULT_OK||i==null)return;if(r==1){ArrayList<String>w=i.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(w!=null&&!w.isEmpty())input.setText(w.get(0));}else if(r==2)readAttachment(i);}
 }

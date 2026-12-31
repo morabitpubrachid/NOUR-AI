@@ -46,7 +46,7 @@ def diagnose():
 		print('   ', ' '.join(re.findall(r'(?:text|class|bounds|package)="[^"]*"', node)))
 
 
-def run_task(goal, field, start, then=None):
+def run_task(goal, field, then=None):
 	"""Types the task, starts it, presses approve whenever asked, and returns NOUR's log for the task."""
 	open_nour()
 	adb('shell', 'input', 'tap', *field)
@@ -54,6 +54,10 @@ def run_task(goal, field, start, then=None):
 	adb('shell', 'input', 'text', goal.replace(' ', '%s'))
 	adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')  # close the keyboard
 	time.sleep(2)
+	# A long task makes the field taller and pushes the button down, so find it now. uiautomator suspends
+	# accessibility services while it dumps; give NOUR's a moment to come back.
+	start = center('ابدا المهمة')
+	time.sleep(5)
 	adb('logcat', '-c')
 	adb('shell', 'input', 'tap', *start)
 	for _ in range(20):
@@ -98,7 +102,7 @@ def main():
 	adb('shell', 'input', 'tap', *center('resource-id="android:id/button1"'))
 	time.sleep(2)
 	open_nour()
-	field, start = center('class="android.widget.EditText"'), center('ابدا المهمة')
+	field = center('class="android.widget.EditText"')
 	enable_service()
 	time.sleep(5)
 	results = []
@@ -111,17 +115,16 @@ def main():
 	lines = run_task(
 		'Use the look tool on this phone to read the big phone number in the picture of the screen and tell me the number',
 		field,
-		start,
 		then=['am', 'start', '-a', 'android.intent.action.DIAL', '-d', 'tel:7392581'],
 	)
 	seen = ''.join(x for x in lines if x.startswith('vision: '))
 	report('vision_reads_the_screen_picture', '7392581' in re.sub(r'\D', '', seen), lines)
 
-	lines = run_task('On my computer create a file named hello.txt containing the word NOUR', field, start)
+	lines = run_task('On my computer create a file named hello.txt containing the word NOUR', field)
 	made = home / 'workspace' / 'hello.txt'
 	report('task_on_the_paired_computer', made.exists() and 'NOUR' in made.read_text(encoding='utf-8'), lines)
 
-	lines = run_task('Save the number 5821 in a private file named room.txt on this phone', field, start)
+	lines = run_task('Save the number 5821 in a private file named room.txt on this phone', field)
 	stored = subprocess.run(
 		['adb', 'shell', 'cat', '/data/data/com.nour.ai/files/workspace/room.txt'], capture_output=True, text=True
 	).stdout

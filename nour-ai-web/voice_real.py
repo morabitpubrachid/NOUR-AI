@@ -5,7 +5,6 @@ microphone, room noise, an accent or Darija. Run on a throwaway machine (CI): py
 """
 
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,27 +14,28 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 SERVER = Path(__file__).resolve().parent / 'server.py'
-# (page language, espeak voice, sentence, words that must be recognised, required)
+# (page language, Piper voice, sentence, words that must be recognised, required)
 CASES = [
-	('en-US', 'en-us', 'Please open the calculator and create a new folder.', ['open', 'calculator', 'folder'], True),
-	('fr-FR', 'fr', 'Bonjour, ouvre le dossier des documents.', ['bonjour', 'dossier', 'documents'], True),
-	('ar-SA', 'ar', 'مرحبا، ما هي عاصمة المغرب؟', ['عاصمة', 'المغرب'], False),
+	(
+		'en-US',
+		'en_US-lessac-medium',
+		'Please open the calculator and create a new folder.',
+		['open', 'calculator', 'folder'],
+		True,
+	),
+	('fr-FR', 'fr_FR-siwis-medium', 'Bonjour, ouvre le dossier des documents.', ['bonjour', 'dossier', 'documents'], True),
+	('ar-SA', 'ar_JO-kareem-medium', 'مرحبا، ما هي عاصمة المغرب؟', ['عاصمة', 'المغرب'], False),
 ]
 
 
-def synthesise(voice, sentence, path):
-	if sys.platform == 'win32':
-		if voice != 'en-us':
-			return False  # the runner has English system voices only
-		script = (
-			'Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; '
-			'$f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(48000, 16, 1); '
-			f"$s.SetOutputToWaveFile('{path}', $f); $s.Speak('{sentence}'); $s.Dispose()"
-		)
-		subprocess.run(['powershell', '-NoProfile', '-Command', script], check=True)
-	else:
-		subprocess.run([shutil.which('espeak-ng'), '-v', voice, '-s', '130', '-w', str(path), sentence], check=True)
-	return True
+def synthesise(voice, sentence, path, voices):
+	"""Piper, a neural synthesiser, downloads each voice once; its speech is far closer to a person than espeak's."""
+	subprocess.run([sys.executable, '-m', 'piper.download_voices', voice, '--download-dir', str(voices)], check=True)
+	subprocess.run(
+		[sys.executable, '-m', 'piper', '-m', voice, '--data-dir', str(voices), '-f', str(path)],
+		input=sentence.encode('utf-8'),
+		check=True,
+	)
 
 
 def pad(path):
@@ -76,9 +76,7 @@ def main():
 		with sync_playwright() as p:
 			for language, voice, sentence, words, required in CASES:
 				wav = work / f'{voice}.wav'
-				if not synthesise(voice, sentence, wav):
-					rows.append(f'| {language} | not run (no voice on this system) | |')
-					continue
+				synthesise(voice, sentence, wav, work / 'voices')
 				seconds = pad(wav)
 				browser = p.chromium.launch(
 					channel='chrome',

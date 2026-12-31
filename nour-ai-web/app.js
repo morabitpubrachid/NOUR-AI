@@ -48,9 +48,17 @@ function openSidebar(){$('#sidebar').classList.add('open');$('#scrim').classList
 $('#open-sidebar').addEventListener('click',openSidebar);$('#close-sidebar').addEventListener('click',closeSidebar);$('#scrim').addEventListener('click',closeSidebar);
 async function connect(showError=true){
  status.innerHTML='<i></i> جارٍ الفحص';status.classList.remove('ok');$('#sidebar-status').textContent='جارٍ الفحص';
- try{const r=await fetch('/api/v1/models');if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();model=j.data?.[0]?.id||'local-model';status.innerHTML='<i></i> متصل';status.classList.add('ok');$('#sidebar-status').textContent='متصل وجاهز';$('#model-label').textContent=model;$('#sidebar-model').textContent=model;return true}
- catch(e){status.innerHTML='<i></i> غير متصل';status.classList.remove('ok');$('#sidebar-status').textContent='غير متصل';if(showError)bubble('تعذر الاتصال بالمحرك المحلي. شغّل NOUR AI من Termux. التفاصيل: '+e.message,'assistant');return false}
+ try{
+  const r=await fetch('/api/v1/models');if(!r.ok)throw new Error('HTTP '+r.status);
+  const j=await r.json(),models=Array.isArray(j.data)?j.data.filter(x=>x&&typeof x.id==='string'):[];
+  const picker=$('#model-select'),previous=model;picker.replaceChildren();
+  for(const item of models){const option=document.createElement('option');option.value=item.id;option.textContent=item.id;picker.append(option)}
+  if(!models.length){const option=document.createElement('option');option.value='local-model';option.textContent='النموذج المحلي';picker.append(option)}
+  model=models.some(x=>x.id===previous)?previous:(models[0]?.id||'local-model');picker.value=model;
+  $('#sidebar-model').textContent=model;status.innerHTML='<i></i> متصل';status.classList.add('ok');$('#sidebar-status').textContent='متصل وجاهز';return true
+ }catch(e){status.innerHTML='<i></i> غير متصل';status.classList.remove('ok');$('#sidebar-status').textContent='غير متصل';if(showError)bubble('تعذر الاتصال بالمحرك المحلي. شغّل NOUR AI من Termux. التفاصيل: '+e.message,'assistant');return false}
 }
+$('#model-select').addEventListener('change',e=>{model=e.target.value;$('#sidebar-model').textContent=model;});
 
 $('#connect').addEventListener('click',()=>connect());
 $('#attach').addEventListener('click',()=>$('#file-input').click());

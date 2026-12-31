@@ -64,7 +64,7 @@ def run_chat(prompt, field):
         if 'NOUR كيجاوبك' not in ui:
             nodes = re.findall(r'<node [^>]*>', ui)
             texts = [re.search(r'text="([^"]*)"', n).group(1) for n in nodes if re.search(r'text="([^"]*)"', n)]
-            candidates = [x for x in texts if x not in ('↑', '■ إيقاف') and x not in ('السلام عليكم', prompt)]
+            candidates = [x.strip() for x in texts if x.strip() and x not in ('↑', '■ إيقاف') and x not in ('السلام عليكم', prompt)]
             if candidates:
                 final_text = candidates[-1]
                 print('CHAT VERIFIED: NOUR answered the greeting in the conversation: ' + final_text, flush=True)

@@ -38,10 +38,11 @@ jobs:
               assert asset in html, f"Missing asset reference: {asset}"
           for element in ('sidebar', 'chat', 'composer', 'prompt', 'send', 'connect',
                           'new-chat', 'open-sidebar', 'close-sidebar', 'scrim',
-                          'message-count', 'context-count', 'usage-fill', 'agent-mode'):
+                          'message-count', 'context-count', 'usage-fill', 'agent-mode', 'saved-memory', 'save-memory', 'clear-memory'):
               assert f'id="{element}"' in html, f"Missing UI element: {element}"
           for control in ("#composer", "#connect", "#new-chat", "#open-sidebar",
-                          "#close-sidebar", "#scrim", "#message-count", "#usage-fill"):
+                          "#close-sidebar", "#scrim", "#message-count", "#usage-fill",
+                          "#save-memory", "#clear-memory", "SAVED_MEMORY_KEY", "Saved user memory"):
               assert control in js, f"Missing app binding: {control}"
           for control in ("#mic", "#allow", "#deny", "#stop"):
               assert control in voice, f"Missing voice/task binding: {control}"

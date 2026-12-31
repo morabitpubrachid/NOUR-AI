@@ -352,26 +352,40 @@ class H(BaseHTTPRequestHandler):
 	def proxy(self, method):
 		if not self.require_token():
 			return
-		path = self.path[4:]
+		path = urlsplit(self.path).path[4:]
+		allowed = {('GET', '/v1/models'), ('POST', '/v1/chat/completions')}
+		if (method, path) not in allowed:
+			return self.reply(404, {'error': {'message': 'unsupported model API route'}})
 		data = None
 		if method == 'POST':
 			try:
 				length = int(self.headers.get('Content-Length', '0'))
 			except ValueError:
 				return self.reply(400, {'error': {'message': 'invalid content length'}})
-			if length < 0 or length > 40 * 1024 * 1024:
+			if length <= 0:
+				return self.reply(400, {'error': {'message': 'empty chat request body'}})
+			if length > 40 * 1024 * 1024:
 				return self.reply(413, {'error': {'message': 'chat request exceeds the 40 MB limit'}})
 			data = self.rfile.read(length)
 			if len(data) != length:
 				return self.reply(400, {'error': {'message': 'incomplete request body'}})
+			try:
+				payload = json.loads(data)
+			except (ValueError, json.JSONDecodeError):
+				return self.reply(400, {'error': {'message': 'chat request must be valid JSON'}})
+			if not isinstance(payload, dict) or not isinstance(payload.get('messages'), list):
+				return self.reply(400, {'error': {'message': 'chat request must contain a messages array'}})
 		try:
 			with urlopen(
-				Request(LLM + path, data=data, method=method, headers={'Content-Type': 'application/json'}),
+				Request(LLM.rstrip('/') + path, data=data, method=method, headers={'Content-Type': 'application/json'}),
 				timeout=180,
 			) as response:
-				self.send(response.status, response.read(), response.headers.get('Content-Type', 'application/json'))
+				result = response.read(16 * 1024 * 1024 + 1)
+				if len(result) > 16 * 1024 * 1024:
+					return self.reply(502, {'error': {'message': 'model response exceeds the 16 MB limit'}})
+				self.send(response.status, result, response.headers.get('Content-Type', 'application/json'))
 		except HTTPError as error:
-			self.send(error.code, error.read(), 'application/json')
+			self.send(error.code, error.read(1024 * 1024), 'application/json')
 		except (URLError, OSError, TimeoutError) as error:
 			self.send(503, json.dumps({'error': {'message': str(error)}}).encode(), 'application/json')
 

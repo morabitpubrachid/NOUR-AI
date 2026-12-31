@@ -75,12 +75,12 @@ def press_allow():
 			density = int(re.findall(r'\d+', adb('shell', 'wm', 'density'))[-1]) / 160
 			adb('shell', 'input', 'tap', str(int(left + 24 + 40 * density)), str(int(bottom - 16 - 24 * density)))
 			return
-	raise SystemExit('the approval panel is not on screen:\n' + windows[-3000:])
+	mine = [block[:900] for block in re.split(r'\n  Window #', windows) if 'com.nour.ai' in block]
+	fail('the approval panel is not on screen. NOUR windows:\n' + '\n---\n'.join(mine))
 
 
 def fail(message):
-	print(adb('logcat', '-d', '-t', '300'))
-	adb('exec-out', 'screencap', '-p')
+	print('\n'.join(x for x in adb('logcat', '-d', '-t', '2000').splitlines() if 'nour' in x.lower() or 'AndroidRuntime' in x))
 	raise SystemExit('FAILED: ' + message)
 
 

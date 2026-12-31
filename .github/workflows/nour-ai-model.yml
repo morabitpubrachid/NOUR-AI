@@ -23,16 +23,16 @@ jobs:
           python-version: "3.12"
       - run: pip install playwright cryptography pillow
       - name: Start llama.cpp with Qwen
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download -R ggml-org/llama.cpp -p 'llama-*-bin-ubuntu-x64.tar.gz' -O llama.tar.gz
-          mkdir llama && tar -xzf llama.tar.gz -C llama
-          SERVER=$(find "$PWD/llama" -name llama-server -type f | head -1)
-          nohup "$SERVER" -hf "$MODEL" --host 127.0.0.1 --port 8080 -c 8192 --jinja > server.log 2>&1 &
-          for i in $(seq 1 240); do curl -sf http://127.0.0.1:8080/health && exit 0; sleep 5; done
-          tail -50 server.log; exit 1
+          docker run -d --name llama -p 8080:8080 ghcr.io/ggml-org/llama.cpp:server \
+            -hf "$MODEL" --host 0.0.0.0 --port 8080 -c 8192 --jinja
+          for i in $(seq 1 240); do
+            curl -sf http://127.0.0.1:8080/health && exit 0
+            docker inspect -f '{{.State.Running}}' llama | grep -q true || break
+            sleep 5
+          done
+          docker logs llama | tail -60; exit 1
       - name: Real tasks
         run: cd nour-ai-web && python eval_real.py
       - if: failure()
-        run: tail -80 server.log
+        run: docker logs llama 2>&1 | tail -80

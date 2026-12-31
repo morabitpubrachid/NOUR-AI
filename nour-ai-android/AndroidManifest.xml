@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nour.ai" android:versionCode="2" android:versionName="0.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.nour.ai" android:versionCode="3" android:versionName="0.3">
 	<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 	<uses-permission android:name="android.permission.INTERNET" />
 	<queries>
@@ -12,10 +12,16 @@
 	</queries>
 	<!-- cleartext is needed for the model server on this phone (http://127.0.0.1) -->
 	<application android:label="NOUR AI" android:usesCleartextTraffic="true" android:allowBackup="false">
-		<activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+		<activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:launchMode="singleTop">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="nour" />
 			</intent-filter>
 		</activity>
 		<service android:name=".NourService" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

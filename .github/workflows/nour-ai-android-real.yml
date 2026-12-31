@@ -1,0 +1,45 @@
+name: Real Qwen on Android emulator
+on:
+  push:
+    branches: [nour-ai-phone-app]
+    paths: ["nour-ai-android/**", "nour-ai-web/*.py", ".github/workflows/nour-ai-android-real.yml"]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  emulator-qwen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MODEL: unsloth/Qwen3.5-4B-GGUF:Q4_K_M
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cryptography
+      - name: Build APK
+        run: nour-ai-android/build.sh
+      - name: Start llama.cpp with Qwen
+        run: |
+          docker run -d --name llama -p 8080:8080 ghcr.io/ggml-org/llama.cpp:server \
+            -hf "$MODEL" --host 0.0.0.0 --port 8080 -c 8192 --jinja
+          for i in $(seq 1 240); do
+            curl -sf http://127.0.0.1:8080/health && exit 0
+            docker inspect -f '{{.State.Running}}' llama | grep -q true || break
+            sleep 5
+          done
+          docker logs llama | tail -60; exit 1
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: python3 nour-ai-android/emulator_real.py nour-ai-android/build/nour-ai.apk
+      - if: failure()
+        run: docker logs llama 2>&1 | tail -60

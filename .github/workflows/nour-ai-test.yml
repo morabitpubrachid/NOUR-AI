@@ -2,7 +2,7 @@ name: Test NOUR AI
 on:
   push:
     branches: [nour-ai-phone-app]
-    paths: ["nour-ai-web/**", "nour_ai_core/**", ".github/workflows/nour-ai-test.yml"]
+    paths: ["nour-ai-web/**", "nour-ai-android/**", "nour_ai_core/**", ".github/workflows/nour-ai-test.yml"]
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,10 @@ jobs:
           python-version: "3.12"
       - run: pip install pytest pywinauto playwright cryptography pillow qrcode
       - if: runner.os == 'Linux'
-        run: python -m playwright install chrome
+        run: |
+          python -m playwright install chrome
+          sudo apt-get update -q && sudo apt-get install -y -q libandroid-json-org-java
       - env:
           NOUR_HEADED: ${{ runner.os == 'Windows' && '1' || '' }}
-        run: python -m pytest nour-ai-web/tests tests/nour_ai_core/test_review_fixes.py tests/nour_ai_core/test_task_store.py -q -c nour-ai-web/tests/pytest.ini
+          NOUR_JSON_JAR: /usr/share/java/json-android.jar
+        run: python -m pytest nour-ai-web/tests nour-ai-android/tests tests/nour_ai_core/test_review_fixes.py tests/nour_ai_core/test_task_store.py -q -c nour-ai-web/tests/pytest.ini

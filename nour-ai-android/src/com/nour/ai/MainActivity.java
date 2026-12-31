@@ -1,6 +1,8 @@
 package com.nour.ai;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -9,6 +11,7 @@ import android.speech.RecognizerIntent;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -19,7 +22,9 @@ import java.util.ArrayList;
 
 public class MainActivity extends Activity {
 	private static final String[] LANGUAGES = {"ar-MA", "ar-SA", "fr-FR", "en-US"};
-	private EditText goal, server;
+	private EditText goal, server, pairing;
+	private TextView paired;
+	private CheckBox computerModel;
 	private Spinner language;
 
 	@Override
@@ -54,9 +59,92 @@ public class MainActivity extends Activity {
 		server = new EditText(this);
 		server.setText(getPreferences(MODE_PRIVATE).getString("server", "http://127.0.0.1:8080"));
 		page.addView(server);
+		text(page, "الربط بالحاسوب (شغّلو بـ NOUR_LAN=1 ولصق سطر nour://):");
+		pairing = new EditText(this);
+		pairing.setHint("nour://...");
+		pairing.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+		page.addView(pairing);
+		button(page, "ربط الحاسوب", new View.OnClickListener() {
+			public void onClick(View v) {
+				pair(pairing.getText().toString());
+			}
+		});
+		button(page, "حيد الربط", new View.OnClickListener() {
+			public void onClick(View v) {
+				getPreferences(MODE_PRIVATE).edit().remove("link").remove("computerModel").apply();
+				computerModel.setChecked(false);
+				showPairing();
+			}
+		});
+		paired = new TextView(this);
+		page.addView(paired);
+		computerModel = new CheckBox(this);
+		computerModel.setText("استعمل نموذج الحاسوب (أقوى)");
+		computerModel.setChecked(getPreferences(MODE_PRIVATE).getBoolean("computerModel", false));
+		page.addView(computerModel);
+		showPairing();
 		ScrollView scroll = new ScrollView(this);
 		scroll.addView(page);
 		setContentView(scroll);
+		openedByLink(getIntent());
+	}
+
+	@Override
+	protected void onNewIntent(Intent intent) {
+		super.onNewIntent(intent);
+		openedByLink(intent);
+	}
+
+	/** Any web page can open a nour:// link, so pairing from a link always asks first. */
+	private void openedByLink(Intent intent) {
+		if (intent == null || intent.getData() == null || !"nour".equals(intent.getData().getScheme())) return;
+		final String line = intent.getDataString();
+		intent.setData(null);
+		final Link link;
+		try {
+			link = Link.parse(line);
+		} catch (IllegalArgumentException e) {
+			return;
+		}
+		new AlertDialog.Builder(this)
+			.setTitle("ربط NOUR AI بحاسوب؟")
+			.setMessage(link.host + ":" + link.port + "\nوافق غير إلا كان هادا حاسوبك وبديتي الربط بيدك. "
+				+ "هاد الحاسوب يقدر يشوف صور الشاشة إلا استعملتي النموذج ديالو.")
+			.setPositiveButton("ربط", new DialogInterface.OnClickListener() {
+				public void onClick(DialogInterface dialog, int which) {
+					pair(line);
+				}
+			})
+			.setNegativeButton("لا", null)
+			.show();
+	}
+
+	private void pair(String line) {
+		try {
+			Link.parse(line);
+			getPreferences(MODE_PRIVATE).edit().putString("link", Vault.seal(line.trim())).apply();
+			pairing.setText("");
+		} catch (IllegalArgumentException e) {
+			pairing.setError("سطر الربط ماشي صحيح");
+		} catch (Exception e) {
+			pairing.setError("تعذر حفظ الربط: " + e.getMessage());
+		}
+		showPairing();
+	}
+
+	private Link link() {
+		String stored = getPreferences(MODE_PRIVATE).getString("link", "");
+		if (stored.isEmpty()) return null;
+		try {
+			return Link.parse(Vault.open(stored));
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	private void showPairing() {
+		Link link = link();
+		paired.setText(link == null ? "ما كاين حتى حاسوب مربوط" : "مربوط مع " + link.host + ":" + link.port);
 	}
 
 	private void text(LinearLayout page, String value) {
@@ -95,11 +183,11 @@ public class MainActivity extends Activity {
 		String url = server.getText().toString().trim();
 		if (task.isEmpty()) return;
 		SharedPreferences.Editor saved = getPreferences(MODE_PRIVATE).edit();
-		saved.putString("server", url).apply();
+		saved.putString("server", url).putBoolean("computerModel", computerModel.isChecked()).apply();
 		if (NourService.instance == null) {
 			goal.setError("فعّل خدمة NOUR AI فإعدادات الوصول أولاً");
 			return;
 		}
-		NourService.instance.start(task, url, (String) language.getSelectedItem());
+		NourService.instance.start(task, url, (String) language.getSelectedItem(), link(), computerModel.isChecked());
 	}
 }

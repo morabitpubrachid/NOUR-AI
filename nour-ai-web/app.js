@@ -1,6 +1,9 @@
 const $=s=>document.querySelector(s);
 const status=$('#status'),chat=$('#chat'),form=$('#composer'),promptBox=$('#prompt'),send=$('#send');
 let model='',history=[],busy=false,session=0,abort=null,messageTotal=0,sessionChars=0;
+let attachments=[];
+const MAX_FILE_BYTES=1024*1024,MAX_ATTACHMENTS=5;
+const TEXT_FILE_EXTENSIONS=new Set(['txt','md','csv','json','js','py','html','css','xml','yaml','yml','log','ts','tsx','jsx','sql']);
 const STORAGE_KEY='nour-ai-conversations-v1';
 let conversations=loadConversations(),activeConversationId=null;
 function loadConversations(){try{const value=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');return Array.isArray(value)?value.filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.messages)).slice(0,30):[]}catch{return []}}
@@ -48,7 +51,32 @@ async function connect(showError=true){
  try{const r=await fetch('/api/v1/models');if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();model=j.data?.[0]?.id||'local-model';status.innerHTML='<i></i> متصل';status.classList.add('ok');$('#sidebar-status').textContent='متصل وجاهز';$('#model-label').textContent=model;$('#sidebar-model').textContent=model;return true}
  catch(e){status.innerHTML='<i></i> غير متصل';status.classList.remove('ok');$('#sidebar-status').textContent='غير متصل';if(showError)bubble('تعذر الاتصال بالمحرك المحلي. شغّل NOUR AI من Termux. التفاصيل: '+e.message,'assistant');return false}
 }
+
 $('#connect').addEventListener('click',()=>connect());
+$('#attach').addEventListener('click',()=>$('#file-input').click());
+$('#file-input').addEventListener('change',async e=>{
+ const chosen=Array.from(e.target.files||[]);e.target.value='';
+ for(const file of chosen){
+  const ext=(file.name.split('.').pop()||'').toLowerCase();
+  if(attachments.length>=MAX_ATTACHMENTS){bubble('يمكنك إرفاق خمسة ملفات كحد أقصى في الرسالة.','assistant');break;}
+  if(!TEXT_FILE_EXTENSIONS.has(ext)){bubble('الملف '+file.name+' غير مدعوم حالياً. أرفق ملفاً نصياً مثل TXT أو PDF؟ (PDF غير مدعوم بعد)','assistant');continue;}
+  if(file.size>MAX_FILE_BYTES){bubble('الملف '+file.name+' أكبر من 1 MB.','assistant');continue;}
+  try{attachments.push({name:file.name,text:await file.text(),size:file.size});}
+  catch{bubble('تعذرت قراءة الملف '+file.name+'.','assistant');}
+ }
+ renderAttachments();
+});
+function renderAttachments(){
+ const list=$('#attachment-list');list.replaceChildren();
+ attachments.forEach((file,index)=>{
+  const item=document.createElement('div');item.className='attachment-chip';
+  const name=document.createElement('span');name.textContent=file.name+' · '+Math.max(1,Math.round(file.size/1024))+' KB';
+  const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','حذف '+file.name);
+  remove.addEventListener('click',()=>{attachments.splice(index,1);renderAttachments()});
+  item.append(name,remove);list.append(item);
+ });
+}
+
 function newChat(){if(busy&&abort)abort.abort();persistCurrent();history=[];activeConversationId='c-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);session++;messageTotal=0;sessionChars=0;updateCounters();chat.replaceChildren();$('#intro').hidden=false;renderConversationList();promptBox.focus();closeSidebar()}
 $('#new-chat').addEventListener('click',newChat);
 $('#tasks-nav').addEventListener('click',()=>{
@@ -59,8 +87,8 @@ $('#tasks-nav').addEventListener('click',()=>{
  promptBox.focus();
 });
 form.addEventListener('submit',async e=>{
- e.preventDefault();const value=promptBox.value.trim();if(!value||busy)return;busy=true;promptBox.value='';$('#intro').hidden=true;updateTitle(value);bubble(value,'user');messageTotal++;sessionChars+=value.length;updateCounters();send.disabled=true;const wait=bubble('NOUR AI يفكر…','assistant');
- const current=session,question={role:'user',content:value};
+ e.preventDefault();const value=promptBox.value.trim();if((!value&&!attachments.length)||busy)return;const files=attachments.slice();attachments=[];renderAttachments();const fileContext=files.map(f=>'[الملف المرفق: '+f.name+']\\n'+f.text).join('\\n\\n');const requestText=(value||'حلل الملفات المرفقة ولخص محتواها.')+(fileContext?'\\n\\nمحتوى الملفات المرفقة:\\n'+fileContext:'');busy=true;promptBox.value='';$('#intro').hidden=true;updateTitle(value||files.map(f=>f.name).join(', '));bubble((value||'راجع الملفات المرفقة.')+(files.length?'\\n\\nالمرفقات: '+files.map(f=>f.name).join('، '):''),'user');messageTotal++;sessionChars+=requestText.length;updateCounters();send.disabled=true;const wait=bubble('NOUR AI يفكر…','assistant');
+ const current=session,question={role:'user',content:requestText};
  if(!activeConversationId)activeConversationId='c-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
  history.push(question);persistCurrent();
  try{

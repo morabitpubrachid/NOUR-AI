@@ -4,57 +4,78 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#10131b">
-  <meta name="description" content="NOUR AI — مساعد ذكي يعمل محلياً على هاتفك دون اشتراك أو API مدفوع.">
+  <meta name="description" content="NOUR AI — مساعدك الذكي المحلي.">
   <title>NOUR AI</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <main class="app">
     <header class="top">
-      <div class="mark">N</div>
-      <div class="brand"><h1>NOUR AI</h1><p>مساعدك الذكي المحلي</p></div>
+      <div class="mark" aria-hidden="true">N</div>
+      <div class="brand"><h1>NOUR AI</h1><p>مساعدك الذكي</p></div>
       <span id="status" class="status" role="status">جارٍ التحقق</span>
     </header>
+
     <section class="intro" id="intro">
-      <div class="glow">✦</div>
-      <h2>مرحبا بك في NOUR AI</h2>
-      <p>مساعدك الخاص. النموذج يعمل محلياً على جهازك، بلا اشتراك ولا مفتاح API مدفوع. ملاحظة: التعرف على الصوت في Chrome قد يرسل التسجيل إلى خوادم Google.</p>
-      <button id="connect" class="secondary" type="button">إعادة فحص الاتصال</button>
+      <div class="welcome-icon" aria-hidden="true">✦</div>
+      <h2>أهلاً بك، كيف نقدر نعاونك؟</h2>
+      <p>اسأل، ناقش، خطّط، أو اطلب مني نعاونك في مهمة.</p>
+      <div class="capabilities" aria-label="قدرات NOUR AI">
+        <span>✧ محادثة ذكية</span>
+        <span>⌕ بحث ومعلومات</span>
+        <span>▣ الملفات والمهام</span>
+        <span>⌘ الهاتف والحاسوب</span>
+      </div>
     </section>
+
     <section id="chat" class="chat" aria-live="polite" aria-label="المحادثة">
       <div class="bubble assistant">السلام عليكم! أنا NOUR AI. اكتب رسالتك لنبدأ.</div>
     </section>
-    <section id="approval" class="bubble assistant" hidden>
+
+    <section id="approval" class="approval bubble assistant" hidden>
       <p id="approval-text"></p>
-      <button id="allow" class="secondary" type="button">موافق</button>
-      <button id="deny" class="secondary" type="button">رفض</button>
+      <div class="approval-actions">
+        <button id="allow" class="secondary" type="button">موافقة</button>
+        <button id="deny" class="secondary" type="button">رفض</button>
+      </div>
     </section>
-    <div class="controls">
-      <label id="agent-label" hidden><input type="checkbox" id="agent-mode"> وضع المهام</label>
-      <label><input type="checkbox" id="speak"> قراءة الردود</label>
-      <select id="lang" aria-label="لغة الصوت">
-        <option value="ar-MA">الدارجة</option><option value="ar-SA">العربية</option>
-        <option value="fr-FR">Français</option><option value="en-US">English</option>
-      </select>
-      <button id="mic" class="secondary" type="button" aria-pressed="false">🎤 تكلم</button>
-      <button id="stop" class="secondary" type="button">⏹ وقف</button>
-      <button id="shutdown" class="secondary" type="button" hidden>🔒 سد NOUR وشفّر الملفات</button>
-    </div>
-    <form id="composer" class="composer">
-      <textarea id="prompt" rows="1" placeholder="اكتب رسالتك هنا..." aria-label="رسالتك" maxlength="12000"></textarea>
-      <button id="send" type="submit" aria-label="إرسال">➤</button>
-    </form>
-    <div class="toolbar">
+
+    <section class="composer-area" aria-label="كتابة رسالة">
+      <div class="quick-controls">
+        <label id="agent-label" class="toggle" hidden><input type="checkbox" id="agent-mode"> وضع المهام</label>
+        <label class="toggle"><input type="checkbox" id="speak"> قراءة الردود</label>
+        <select id="lang" aria-label="لغة الصوت">
+          <option value="ar-MA">الدارجة</option>
+          <option value="ar-SA">العربية</option>
+          <option value="fr-FR">Français</option>
+          <option value="en-US">English</option>
+        </select>
+        <button id="mic" class="tool-button" type="button" aria-pressed="false" title="التحدث">🎙</button>
+        <button id="stop" class="tool-button" type="button" title="إيقاف">■</button>
+        <button id="shutdown" class="tool-button danger" type="button" hidden>🔒</button>
+      </div>
+      <form id="composer" class="composer">
+        <textarea id="prompt" rows="1" placeholder="اكتب رسالتك إلى NOUR..." aria-label="رسالتك" maxlength="12000"></textarea>
+        <button id="send" type="submit" aria-label="إرسال">➤</button>
+      </form>
+      <div class="composer-note">NOUR AI قد يخطئ أحياناً — راجع المعلومات المهمة قبل الاعتماد عليها.</div>
+    </section>
+
+    <div class="bottom-bar">
       <span id="model-label">النموذج المحلي</span>
-      <button id="clear" type="button">محادثة جديدة</button>
+      <button id="clear" type="button">＋ محادثة جديدة</button>
     </div>
+
     <details class="settings">
-      <summary>حالة الاتصال</summary>
-      <p>العنوان المحلي: <code>http://127.0.0.1:8787</code></p>
-      <p>يجب إبقاء جلسة NOUR AI مفتوحة في Termux أثناء الاستخدام. لا تُرسل المحادثة إلى أي خدمة سحابية.</p>
-      <p id="connection-detail" class="muted">يتم فحص المحرك المحلي...</p>
+      <summary>الإعدادات وحالة الاتصال</summary>
+      <div class="settings-content">
+        <p>يعمل النموذج على جهازك عبر المحرك المحلي. اترك NOUR AI مفتوحاً في Termux أثناء الاستخدام.</p>
+        <p>عنوان الخدمة المحلية: <code>http://127.0.0.1:8787</code></p>
+        <p id="connection-detail" class="muted">يتم فحص المحرك المحلي...</p>
+        <button id="connect" class="secondary" type="button">إعادة فحص الاتصال</button>
+      </div>
     </details>
-    <footer>N O U R&nbsp; A I · ذكاء محلي</footer>
+    <footer>NOUR AI · ذكاء محلي</footer>
   </main>
   <script src="./app.js"></script>
   <script src="./voice.js"></script>

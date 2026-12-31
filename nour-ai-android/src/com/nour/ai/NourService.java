@@ -91,7 +91,14 @@ public class NourService extends AccessibilityService {
 				} catch (InterruptedException e) {
 					result = "تلغات المهمة.";
 				} catch (Exception e) {
-					result = "فشلت المهمة: " + e.getMessage();
+					String detail = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+					if (detail.contains("Failed to connect") || detail.contains("Connection refused")
+							|| detail.contains("ECONNREFUSED") || detail.contains("Unable to resolve host")) {
+						result = "المحرك المحلي ما خدامش أو العنوان غير متاح. شغّل llama-server فالهاتف على "
+								+ server + "، ومن بعد عاود أرسل رسالتك. التفاصيل: " + detail;
+					} else {
+						result = "فشلت المهمة: " + detail;
+					}
 				}
 				trace("result: " + result);
 				finishTask(result);
@@ -486,11 +493,17 @@ public class NourService extends AccessibilityService {
 		main.post(new Runnable() {
 			public void run() {
 				worker = null;
-				if (panel == null) return;
-				message.setText(result);
-				allow.setVisibility(View.GONE);
-				deny.setVisibility(View.GONE);
-				speech.speak(result, TextToSpeech.QUEUE_FLUSH, null, "done");
+				if (panel != null) {
+					message.setText(result);
+					allow.setVisibility(View.GONE);
+					deny.setVisibility(View.GONE);
+				}
+				Intent showResult = new Intent(NourService.this, MainActivity.class);
+				showResult.setAction("com.nour.ai.TASK_RESULT");
+				showResult.putExtra("result", result);
+				showResult.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+				startActivity(showResult);
+				if (speech != null) speech.speak(result, TextToSpeech.QUEUE_FLUSH, null, "done");
 			}
 		});
 	}

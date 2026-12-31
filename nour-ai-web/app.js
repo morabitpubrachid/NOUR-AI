@@ -1,6 +1,28 @@
 const $=s=>document.querySelector(s);
 const status=$('#status'),chat=$('#chat'),form=$('#composer'),promptBox=$('#prompt'),send=$('#send');
 let model='',history=[],busy=false,session=0,abort=null,messageTotal=0,sessionChars=0;
+const STORAGE_KEY='nour-ai-conversations-v1';
+let conversations=loadConversations(),activeConversationId=null;
+function loadConversations(){try{const value=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');return Array.isArray(value)?value.filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.messages)).slice(0,30):[]}catch{return []}}
+function saveConversations(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(conversations.slice(0,30)))}catch{bubble('تعذر حفظ المحادثات في هذا المتصفح.','assistant')}}
+function persistCurrent(){
+ if(!activeConversationId||!history.length)return;
+ const item={id:activeConversationId,title:(history.find(x=>x.role==='user')?.content||'محادثة جديدة').slice(0,64),updatedAt:Date.now(),messages:history.slice(-80)};
+ conversations=[item,...conversations.filter(x=>x.id!==activeConversationId)].slice(0,30);saveConversations();renderConversationList();
+}
+function renderConversationList(){
+ const list=$('#conversation-list');list.replaceChildren();
+ for(const item of conversations){
+  const button=document.createElement('button');button.type='button';button.className='recent-item'+(item.id===activeConversationId?' selected':'');button.textContent=item.title||'محادثة جديدة';button.title=item.title||'محادثة جديدة';
+  button.addEventListener('click',()=>restoreConversation(item.id));list.append(button);
+ }
+}
+function restoreConversation(id){
+ const item=conversations.find(x=>x.id===id);if(!item)return;
+ if(busy&&abort)abort.abort();session++;activeConversationId=item.id;history=item.messages.slice();messageTotal=history.length;sessionChars=history.reduce((n,x)=>n+(x.content||'').length,0);
+ chat.replaceChildren();for(const msg of history)bubble(msg.content,msg.role==='user'?'user':'assistant');
+ $('#intro').hidden=history.length>0;updateCounters();renderConversationList();closeSidebar();
+}
 const SYSTEM={role:'system',content:'You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.'};
 async function ask(messages){
  const r=await fetch('/api/v1/chat/completions',{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model||'local-model',messages:[SYSTEM,...messages],temperature:0.7,max_tokens:512})});
@@ -15,7 +37,7 @@ function updateCounters(){
  $('#usage-fill').style.width=Math.min(100,approx/8192*100)+'%';
 }
 function bubble(text,who){const el=document.createElement('div');el.className='bubble '+who;el.textContent=text;chat.append(el);chat.scrollTop=chat.scrollHeight;return el}
-function updateTitle(value){$('#recent-title').textContent=value.trim().slice(0,32)||'محادثة جديدة'}
+function updateTitle(value){const title=value.trim().slice(0,64)||'محادثة جديدة';if(activeConversationId){const item=conversations.find(x=>x.id===activeConversationId);if(item)item.title=title}renderConversationList()}
 function closeSidebar(){$('#sidebar').classList.remove('open');$('#scrim').classList.remove('show')}
 function openSidebar(){$('#sidebar').classList.add('open');$('#scrim').classList.add('show')}
 $('#open-sidebar').addEventListener('click',openSidebar);$('#close-sidebar').addEventListener('click',closeSidebar);$('#scrim').addEventListener('click',closeSidebar);
@@ -25,7 +47,7 @@ async function connect(showError=true){
  catch(e){status.innerHTML='<i></i> غير متصل';status.classList.remove('ok');$('#sidebar-status').textContent='غير متصل';if(showError)bubble('تعذر الاتصال بالمحرك المحلي. شغّل NOUR AI من Termux. التفاصيل: '+e.message,'assistant');return false}
 }
 $('#connect').addEventListener('click',()=>connect());
-function newChat(){if(busy&&abort)abort.abort();history=[];session++;messageTotal=0;sessionChars=0;updateCounters();chat.replaceChildren();$('#recent-title').textContent='محادثة جديدة';$('#intro').hidden=false;promptBox.focus();closeSidebar()}
+function newChat(){if(busy&&abort)abort.abort();persistCurrent();history=[];activeConversationId='c-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);session++;messageTotal=0;sessionChars=0;updateCounters();chat.replaceChildren();$('#intro').hidden=false;renderConversationList();promptBox.focus();closeSidebar()}
 $('#new-chat').addEventListener('click',newChat);
 $('#tasks-nav').addEventListener('click',()=>{
  closeSidebar();
@@ -37,13 +59,15 @@ $('#tasks-nav').addEventListener('click',()=>{
 form.addEventListener('submit',async e=>{
  e.preventDefault();const value=promptBox.value.trim();if(!value||busy)return;busy=true;promptBox.value='';$('#intro').hidden=true;updateTitle(value);bubble(value,'user');messageTotal++;sessionChars+=value.length;updateCounters();send.disabled=true;const wait=bubble('NOUR AI يفكر…','assistant');
  const current=session,question={role:'user',content:value};
+ if(!activeConversationId)activeConversationId='c-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
+ history.push(question);persistCurrent();
  try{
   if($('#agent-mode').checked){await runTask(value,wait);return}
   abort=new AbortController();const answer=await ask([...history,question]);wait.textContent=answer||'لم يصل رد من النموذج.';
-  if(answer){say(answer);if(current===session){history.push(question,{role:'assistant',content:answer});messageTotal++;sessionChars+=answer.length;updateCounters()}}
+  if(answer){say(answer);if(current===session){history.push({role:'assistant',content:answer});persistCurrent();messageTotal++;sessionChars+=answer.length;updateCounters()}}
  }catch(err){wait.textContent=err.name==='AbortError'?'توقف.':'فشل الاتصال بالمحرك المحلي: '+err.message+' — تأكد من تشغيل النموذج المحلي.'}
  finally{busy=false;send.disabled=false;chat.scrollTop=chat.scrollHeight}
 });
 promptBox.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
 document.querySelectorAll('.suggestion').forEach(b=>b.addEventListener('click',()=>{promptBox.value=b.dataset.prompt;promptBox.focus()}));
-updateCounters();connect(false);
+if(!activeConversationId)activeConversationId='c-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);renderConversationList();updateCounters();connect(false);

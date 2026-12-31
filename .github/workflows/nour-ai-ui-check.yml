@@ -1,0 +1,73 @@
+name: NOUR AI UI checks
+on:
+  pull_request:
+    branches: [nour-ai-phone-app]
+    paths:
+      - "nour-ai-web/**"
+      - ".github/workflows/nour-ai-ui-check.yml"
+  push:
+    branches: ["nour-ai/claude-inspired-ui"]
+    paths:
+      - "nour-ai-web/**"
+      - ".github/workflows/nour-ai-ui-check.yml"
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check JavaScript syntax
+        run: |
+          node --check nour-ai-web/app.js
+          node --check nour-ai-web/voice.js
+      - name: Check Python and Android launcher syntax
+        run: |
+          python -m py_compile nour-ai-web/models.py nour-ai-web/server.py nour-ai-web/agent.py
+          bash -n nour-ai-web/start-nour.sh
+      - name: Test RAM-aware model selection
+        run: |
+          python - <<'PY'
+          import importlib.util
+          spec = importlib.util.spec_from_file_location("nour_models", "nour-ai-web/models.py")
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          assert module.pick(64)[1] == "unsloth/Qwen3.5-35B-A3B-GGUF:Q4_K_M"
+          assert module.pick(24)[1] == "unsloth/Qwen3.5-9B-GGUF:Q4_K_M"
+          assert module.pick(12)[1] == "unsloth/Qwen3.5-4B-GGUF:Q4_K_M"
+          assert module.pick(4)[1] == "unsloth/Qwen3.5-2B-GGUF:Q4_K_M"
+          print("RAM-aware multimodal model tiers passed")
+          PY
+      - name: Check UI structure and required controls
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("nour-ai-web/index.html").read_text()
+          js = Path("nour-ai-web/app.js").read_text()
+          voice = Path("nour-ai-web/voice.js").read_text()
+          for asset in ('./style.css', './app.js', './voice.js'):
+              assert asset in html, f"Missing asset reference: {asset}"
+          for element in ('sidebar', 'chat', 'composer', 'prompt', 'send', 'connect',
+                          'new-chat', 'open-sidebar', 'close-sidebar', 'scrim',
+                          'message-count', 'context-count', 'usage-fill', 'agent-mode', 'saved-memory', 'save-memory', 'clear-memory'):
+              assert f'id="{element}"' in html, f"Missing UI element: {element}"
+          for control in ("#composer", "#connect", "#new-chat", "#open-sidebar",
+                          "#close-sidebar", "#scrim", "#message-count", "#usage-fill",
+                          "#save-memory", "#clear-memory", "SAVED_MEMORY_KEY", "Saved user memory"):
+              assert control in js, f"Missing app binding: {control}"
+          for control in ("#mic", "#allow", "#deny", "#stop"):
+              assert control in voice, f"Missing voice/task binding: {control}"
+          server = Path("nour-ai-web/server.py").read_text()
+          assert "allowed = {('GET', '/v1/models'), ('POST', '/v1/chat/completions')}" in server
+          assert "empty chat request body" in server
+          assert "chat request must be valid JSON" in server
+          assert "chat request must contain a messages array" in server
+          assert "unsupported model API route" in server
+          print("UI and model-proxy structure checks passed")
+          PY

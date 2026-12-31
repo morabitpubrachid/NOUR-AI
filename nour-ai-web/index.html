@@ -3,58 +3,100 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#10131b">
-  <meta name="description" content="NOUR AI — مساعد ذكي يعمل محلياً على هاتفك دون اشتراك أو API مدفوع.">
+  <meta name="theme-color" content="#f4f3ef">
+  <meta name="description" content="NOUR AI — مساعدك الذكي المحلي">
   <title>NOUR AI</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main class="app">
-    <header class="top">
-      <div class="mark">N</div>
-      <div class="brand"><h1>NOUR AI</h1><p>مساعدك الذكي المحلي</p></div>
-      <span id="status" class="status" role="status">جارٍ التحقق</span>
-    </header>
-    <section class="intro" id="intro">
-      <div class="glow">✦</div>
-      <h2>مرحبا بك في NOUR AI</h2>
-      <p>مساعدك الخاص. النموذج يعمل محلياً على جهازك، بلا اشتراك ولا مفتاح API مدفوع. ملاحظة: التعرف على الصوت في Chrome قد يرسل التسجيل إلى خوادم Google.</p>
-      <button id="connect" class="secondary" type="button">إعادة فحص الاتصال</button>
-    </section>
-    <section id="chat" class="chat" aria-live="polite" aria-label="المحادثة">
-      <div class="bubble assistant">السلام عليكم! أنا NOUR AI. اكتب رسالتك لنبدأ.</div>
-    </section>
-    <section id="approval" class="bubble assistant" hidden>
-      <p id="approval-text"></p>
-      <button id="allow" class="secondary" type="button">موافق</button>
-      <button id="deny" class="secondary" type="button">رفض</button>
-    </section>
-    <div class="controls">
-      <label id="agent-label" hidden><input type="checkbox" id="agent-mode"> وضع المهام</label>
-      <label><input type="checkbox" id="speak"> قراءة الردود</label>
-      <select id="lang" aria-label="لغة الصوت">
-        <option value="ar-MA">الدارجة</option><option value="ar-SA">العربية</option>
-        <option value="fr-FR">Français</option><option value="en-US">English</option>
-      </select>
-      <button id="mic" class="secondary" type="button" aria-pressed="false">🎤 تكلم</button>
-      <button id="stop" class="secondary" type="button">⏹ وقف</button>
-    </div>
-    <form id="composer" class="composer">
-      <textarea id="prompt" rows="1" placeholder="اكتب رسالتك هنا..." aria-label="رسالتك" maxlength="12000"></textarea>
-      <button id="send" type="submit" aria-label="إرسال">➤</button>
-    </form>
-    <div class="toolbar">
-      <span id="model-label">النموذج المحلي</span>
-      <button id="clear" type="button">محادثة جديدة</button>
-    </div>
-    <details class="settings">
-      <summary>حالة الاتصال</summary>
-      <p>العنوان المحلي: <code>http://127.0.0.1:8787</code></p>
-      <p>يجب إبقاء جلسة NOUR AI مفتوحة في Termux أثناء الاستخدام. لا تُرسل المحادثة إلى أي خدمة سحابية.</p>
-      <p id="connection-detail" class="muted">يتم فحص المحرك المحلي...</p>
-    </details>
-    <footer>N O U R&nbsp; A I · ذكاء محلي</footer>
-  </main>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="القائمة الرئيسية">
+      <div class="side-head">
+        <a class="brand" href="#" aria-label="NOUR AI">
+          <span class="brand-mark">N</span><span><b>NOUR</b><small>ذكاء محلي خاص</small></span>
+        </a>
+        <button class="icon-btn close-side" id="close-sidebar" aria-label="إغلاق القائمة">×</button>
+      </div>
+      <button class="new-chat" id="new-chat" type="button"><span>＋</span> محادثة جديدة</button>
+      <div class="side-section">
+        <div class="section-label">مساحة العمل</div>
+        <button class="nav-item active" type="button"><span>◉</span> المحادثة</button>
+        <button class="nav-item" id="tasks-nav" type="button"><span>⌘</span> المهام</button>
+        <button class="nav-item" id="projects-nav" type="button"><span>▣</span> المشاريع</button>
+        <button class="nav-item" id="artifacts-nav" type="button"><span>◇</span> Artifacts</button>
+        <button class="nav-item" id="settings-nav" type="button"><span>⚙</span> الإعدادات والذاكرة</button>
+        <button class="nav-item" id="research-nav" type="button"><span>⌕</span> البحث على الإنترنت</button>
+      </div>
+      <div class="side-section recent-section">
+        <div class="section-label">هذه الجلسة</div>
+        <div class="history-tools"><input id="history-search" type="search" placeholder="ابحث في المحادثات..." aria-label="ابحث في المحادثات"><button id="export-chat" type="button" title="تصدير المحادثة">تصدير</button><button id="export-all-chats" type="button" title="نسخة احتياطية لكل المحادثات">نسخ احتياطي</button><button id="import-chats" type="button" title="استيراد نسخة احتياطية">استيراد</button><input id="import-chats-file" type="file" accept="application/json,.json" hidden><button id="delete-chat" type="button" title="حذف المحادثة الحالية">حذف</button></div>
+        <div class="conversation-list" id="conversation-list" aria-label="المحادثات المحفوظة"></div>
+      </div>
+      <div class="side-spacer"></div>
+      <div class="usage-card">
+        <div class="usage-heading"><span class="live-dot"></span> حالة المحرك</div>
+        <div class="usage-value" id="sidebar-status">جارٍ الفحص</div>
+        <div class="usage-note" id="sidebar-model">النموذج المحلي</div>
+        <div class="usage-line"><span id="message-count">0 رسالة</span><span id="context-count">0 تقريباً</span></div>
+        <div class="usage-track"><span id="usage-fill"></span></div>
+        <small>عداد تقريبي للجلسة الحالية، وليس حصة أو فاتورة.</small>
+      </div>
+      <div class="profile-row"><div class="avatar">N</div><div><b>NOUR AI</b><small>مساعدك الشخصي</small></div><span class="profile-menu">•••</span></div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+    <main class="main">
+      <header class="topbar">
+        <div class="top-left">
+          <button class="icon-btn menu-btn" id="open-sidebar" aria-label="فتح القائمة">☰</button>
+          <div class="mobile-brand"><span class="brand-mark">N</span><b>NOUR AI</b></div>
+          <label class="model-pill" title="اختيار النموذج"><span class="model-spark">✳</span><select id="model-select" aria-label="اختيار النموذج"><option value="">النموذج المحلي</option></select><span class="chevron">⌄</span></label>
+        </div>
+        <div class="top-actions">
+          <span id="status" class="status"><i></i> جارٍ التحقق</span>
+          <button id="connect" class="icon-btn" type="button" title="إعادة فحص الاتصال" aria-label="إعادة فحص الاتصال">↻</button>
+        </div>
+      </header>
+      <section class="workspace">
+        <section class="intro" id="intro">
+          <div class="welcome-mark">✳</div>
+          <div class="eyebrow">مساحة ذكائك الخاص</div>
+          <h1>أهلاً بك، كيف نقدر نعاونك؟</h1>
+          <p>فكّر، اسأل، خطّط، وخدم مع NOUR AI. المحرك المحلي هو اللي كيعالج المحادثة على جهازك.</p>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="شرح ليا فكرة معقدة بطريقة بسيطة"><span>✧</span><b>شرح وتعلّم</b><small>فهم أي موضوع خطوة بخطوة</small></button>
+            <button class="suggestion" data-prompt="عاونّي نخطط لمهمة ونقسمها لخطوات"><span>⌘</span><b>تنظيم المهام</b><small>حوّل الأفكار إلى خطة عملية</small></button>
+            <button class="suggestion" data-prompt="كتب ليا مسودة رسالة احترافية"><span>✎</span><b>الكتابة</b><small>رسائل ونصوص واضحة</small></button>
+          </div>
+        </section>
+        <section id="chat" class="chat" aria-live="polite" aria-label="المحادثة"></section>
+<section id="studio" class="studio" hidden><div class="studio-head"><div><div class="eyebrow">مساحة العمل</div><h2 id="studio-title">المشاريع</h2></div><button id="studio-close" type="button" class="studio-close">العودة للمحادثة</button></div><section id="projects-view" class="studio-view"><div class="studio-actions"><input id="project-name" maxlength="60" placeholder="اسم المشروع الجديد"><button id="project-create" type="button">＋ مشروع جديد</button></div><label class="studio-note" for="project-context">سياق المشروع وتعليماته (تُضاف تلقائياً إلى محادثاته)</label><textarea id="project-context" maxlength="4000" placeholder="اكتب الهدف، المعلومات المهمة، المتطلبات، والقرارات الثابتة لهذا المشروع..."></textarea><button id="project-context-save" type="button">حفظ سياق المشروع</button><label class="studio-note" for="project-notes">ذاكرة المشروع (ملاحظات وقرارات تراكمية منفصلة)</label><textarea id="project-notes" maxlength="8000" placeholder="احفظ هنا القرارات والنتائج والمعلومات التي يجب أن تبقى مرتبطة بهذا المشروع..."></textarea><button id="project-notes-save" type="button">حفظ ذاكرة المشروع</button><div id="project-list" class="project-list"></div></section><section id="artifacts-view" class="studio-view" hidden><div class="artifact-toolbar"><input id="artifact-name" value="artifact.html" aria-label="اسم الملف"><button id="artifact-save" type="button">حفظ</button><button id="artifact-download" type="button">تصدير HTML</button><button id="artifact-preview" type="button">تحديث المعاينة</button></div><textarea id="artifact-code" spellcheck="false" aria-label="كود HTML"></textarea><iframe id="artifact-preview-frame" title="معاينة Artifact" sandbox="allow-scripts"></iframe><p class="studio-note">المعاينة معزولة داخل إطار sandbox. الملفات محفوظة محلياً في هذا المتصفح.</p></section></section>
+        <section id="research-view" class="studio" hidden><div class="studio-head"><div><div class="eyebrow">بحث ويب</div><h2>البحث على الإنترنت</h2></div><button id="research-close" type="button" class="studio-close">العودة للمحادثة</button></div><form id="research-form" class="research-form"><input id="research-query" maxlength="300" placeholder="ابحث عن موضوع أو سؤال..." aria-label="موضوع البحث" required><button id="research-submit" type="submit">ابحث</button></form><p id="research-status" class="studio-note">النتائج تعرض عناوين ومقتطفات وروابط المصادر.</p><div id="research-results" class="research-results"></div></section>
+        <section id="settings-view" class="studio" hidden><div class="studio-head"><div><div class="eyebrow">التخصيص</div><h2>إعدادات NOUR AI</h2></div><button id="settings-close" type="button" class="studio-close">العودة للمحادثة</button></div><section class="settings-card"><h3>التعليمات المخصصة</h3><p>اكتب معلومات أو تفضيلات تريد من NOUR AI مراعاتها في محادثاتك القادمة على هذا المتصفح.</p><textarea id="custom-instructions" maxlength="6000" placeholder="مثلاً: أفضّل الإجابات المختصرة، اشرح الخطوات، واستعمل العربية..."></textarea><div class="settings-actions"><span id="settings-status">محفوظة محلياً على هذا الجهاز</span><button id="save-instructions" type="button">حفظ التعليمات</button><button id="clear-instructions" type="button">مسح</button></div></section><section class="settings-card"><h3>الذاكرة المحفوظة</h3><p>أضف معلومات تريد الاحتفاظ بها واستخدامها في المحادثات القادمة. راجعها قبل الحفظ ولا تضف كلمات مرور أو بيانات حساسة.</p><textarea id="saved-memory" maxlength="8000" placeholder="مثلاً: أهدافي، أسلوب العمل المفضل، معلومات مشاريع عامة..."></textarea><div class="settings-actions"><span id="memory-status">محفوظة محلياً على هذا الجهاز</span><button id="save-memory" type="button">حفظ الذاكرة</button><button id="clear-memory" type="button">مسح الذاكرة</button></div></section></section>
+        <section id="approval" class="approval" hidden>
+          <div class="approval-icon">!</div><div class="approval-body"><b>موافقتك مطلوبة</b><p id="approval-text"></p><div><button id="allow" class="approve-btn" type="button">موافق</button><button id="deny" class="deny-btn" type="button">رفض</button></div></div>
+        </section>
+      </section>
+      <footer class="composer-area">
+        <div class="composer-wrap">
+          <form id="composer" class="composer">
+            <input id="file-input" type="file" multiple hidden accept=".txt,.md,.csv,.json,.js,.py,.html,.css,.xml,.yaml,.yml,.log,.ts,.tsx,.jsx,.sql,.pdf,image/*"><div id="attachment-list" class="attachment-list" aria-live="polite"></div>
+            <textarea id="prompt" rows="1" placeholder="اكتب رسالتك إلى NOUR..." aria-label="رسالتك" maxlength="12000"></textarea>
+            <div class="composer-bottom">
+              <div class="composer-tools">
+                <button class="tool-btn" id="attach" type="button" title="إرفاق ملفات نصية">＋ <span>إرفاق</span></button>
+                <button class="tool-btn" id="mic" type="button" aria-pressed="false" title="التحدث">♩ <span>صوت</span></button>
+                <label class="tool-toggle"><input type="checkbox" id="speak"><span>قراءة الرد</span></label>
+                <select id="lang" aria-label="لغة الصوت"><option value="ar-MA">الدارجة</option><option value="ar-SA">العربية</option><option value="fr-FR">Français</option><option value="en-US">English</option></select>
+                <label id="agent-label" class="tool-toggle" hidden><input type="checkbox" id="agent-mode"><span>وضع المهام</span></label>
+              </div>
+              <button id="send" class="send-btn" type="submit" aria-label="إرسال">↑</button>
+            </div>
+          </form>
+          <div class="composer-foot"><span>قد يخطئ NOUR AI؛ راجع المعلومات المهمة.</span><button id="stop" type="button">⏹ إيقاف</button></div>
+        </div>
+      </footer>
+    </main>
+  </div>
   <script src="./app.js"></script>
   <script src="./voice.js"></script>
 </body>

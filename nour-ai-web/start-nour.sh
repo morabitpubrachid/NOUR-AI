@@ -2,12 +2,19 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SERVER="${NOUR_LLAMA_SERVER:-$HOME/nour-ai/llama.cpp/build/bin/llama-server}"
-MODEL="${NOUR_MODEL:-$HOME/nour-ai/models/qwen2.5-1.5b-instruct-q4_k_m.gguf}"
 if [ ! -x "$SERVER" ]; then echo "llama-server غير موجود: $SERVER"; exit 1; fi
-if [ -z "${NOUR_HF:-}" ] && [ ! -f "$MODEL" ]; then echo "ملف النموذج غير موجود: $MODEL"; exit 1; fi
 if ! python3 -c 'import urllib.request;urllib.request.urlopen("http://127.0.0.1:8080/v1/models",timeout=2)' >/dev/null 2>&1; then
  mkdir -p "$HOME/nour-ai"
- if [ -n "${NOUR_HF:-}" ]; then SOURCE=(-hf "$NOUR_HF"); else SOURCE=(-m "$MODEL"); fi
+ if [ -n "${NOUR_HF:-}" ]; then
+  SOURCE=(-hf "$NOUR_HF")
+ elif [ -n "${NOUR_MODEL:-}" ]; then
+  if [ ! -f "$NOUR_MODEL" ]; then echo "ملف النموذج غير موجود: $NOUR_MODEL"; exit 1; fi
+  SOURCE=(-m "$NOUR_MODEL")
+ else
+  AUTO_MODEL="$(python3 "$ROOT/models.py" --repo-only)" || { echo "تعذر اختيار نموذج مناسب لذاكرة الجهاز"; exit 1; }
+  echo "النموذج المختار تلقائياً حسب RAM: $AUTO_MODEL"
+  SOURCE=(-hf "$AUTO_MODEL")
+ fi
  "$SERVER" "${SOURCE[@]}" --jinja --host 127.0.0.1 --port 8080 -c "${NOUR_CTX:-8192}" -t 4 > "$HOME/nour-ai/llama-server.log" 2>&1 &
  PID=$!
  trap 'kill "$PID" 2>/dev/null || true' EXIT INT TERM

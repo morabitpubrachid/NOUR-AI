@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
     SharedPreferences p=getPreferences(0);
     localServer=p.getString("server",LOCAL); cloudServer=p.getString("cloudServer","");
     language=p.getString("language","ar-MA"); computerModel=p.getBoolean("computerModel",false);
-    mode=p.getInt("uiMode",0); pairedLink=link(); build(); setMode(mode); openedByLink(getIntent());
+    mode=p.getInt("uiMode",0); pairedLink=link(); build(); setMode(mode); handleIntent(getIntent());
   }
   private void build(){
     LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(10)); root.setBackgroundColor(Color.rgb(12,15,23));
@@ -88,7 +88,16 @@ public class MainActivity extends Activity {
   private void pair(String line){try{Link.parse(line);getPreferences(0).edit().putString("link",Vault.seal(line.trim())).apply();pairedLink=link();Toast.makeText(this,"تم ربط الحاسوب",0).show();}catch(Exception e){Toast.makeText(this,"تعذر الربط: "+e.getMessage(),1).show();}}
   private Link link(){String s=getPreferences(0).getString("link","");if(s.isEmpty())return null;try{return Link.parse(Vault.open(s));}catch(Exception e){return null;}}
   private void openedByLink(Intent i){if(i==null||i.getData()==null||!"nour".equals(i.getData().getScheme()))return;final String line=i.getDataString();i.setData(null);final Link l;try{l=Link.parse(line);}catch(Exception e){return;}new AlertDialog.Builder(this).setTitle("ربط NOUR AI بحاسوب؟").setMessage(l.host+":"+l.port+"\nوافق غير إلا كان هادا حاسوبك وبديتي الربط بيدك.").setPositiveButton("ربط",(d,w)->pair(line)).setNegativeButton("لا",null).show();}
-  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);openedByLink(i);}
+  private void handleIntent(Intent i){
+    if(i==null)return;
+    if("com.nour.ai.TASK_RESULT".equals(i.getAction())){
+      String result=i.getStringExtra("result");
+      if(result!=null&&!result.isEmpty()){addMessage(result,false);status.setText("جاهز");}
+      i.setAction(null);i.removeExtra("result");
+    }
+    openedByLink(i);
+  }
+  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleIntent(i);}
   private void listen(){Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,language);try{startActivityForResult(i,1);}catch(Exception e){Toast.makeText(this,"ما كاينش تطبيق للتعرف على الصوت",1).show();}}
   @Override protected void onActivityResult(int r,int c,Intent i){super.onActivityResult(r,c,i);if(r==1&&c==RESULT_OK&&i!=null){ArrayList<String>w=i.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(w!=null&&!w.isEmpty())input.setText(w.get(0));}}
 }

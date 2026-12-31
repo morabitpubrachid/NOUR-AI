@@ -136,7 +136,7 @@ form.addEventListener('submit',async e=>{
  try{
   if($('#agent-mode').checked){await runTask(value,wait);if(current===session){history.push({role:'assistant',content:wait.textContent});persistCurrent();messageTotal++;sessionChars+=wait.textContent.length;updateCounters()}return}
   abort=new AbortController();
-  const imageModelSupported=/(qwen3\\.5|qwen[-_ ]?vl|vision|multimodal)/i.test(model);
+  const imageModelSupported=/(qwen3[.]5|qwen[-_ ]?vl|vision|multimodal)/i.test(String(model||''));
   if(imageFiles.length&&!imageModelSupported){
    wait.textContent='تم استلام الصور، لكن النموذج الحالي ('+(model||'غير معروف')+') لا يعلن دعماً واضحاً للرؤية. شغّل نموذجاً متعدد الوسائط مثل Qwen3.5 الموصى به في دليل NOUR AI ثم أعد إرسال الصور.';
    bubble('ملاحظة: لم أرسل بيانات الصور إلى نموذج نصّي حتى لا أعطيك تحليلاً وهمياً.','assistant');

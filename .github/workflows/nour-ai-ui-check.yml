@@ -27,6 +27,23 @@ jobs:
         run: |
           node --check nour-ai-web/app.js
           node --check nour-ai-web/voice.js
+      - name: Check Python and Android launcher syntax
+        run: |
+          python -m py_compile nour-ai-web/models.py nour-ai-web/server.py nour-ai-web/agent.py
+          bash -n nour-ai-web/start-nour.sh
+      - name: Test RAM-aware model selection
+        run: |
+          python - <<'PY'
+          import importlib.util
+          spec = importlib.util.spec_from_file_location("nour_models", "nour-ai-web/models.py")
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          assert module.pick(64)[1] == "unsloth/Qwen3.5-35B-A3B-GGUF:Q4_K_M"
+          assert module.pick(24)[1] == "unsloth/Qwen3.5-9B-GGUF:Q4_K_M"
+          assert module.pick(12)[1] == "unsloth/Qwen3.5-4B-GGUF:Q4_K_M"
+          assert module.pick(4)[1] == "unsloth/Qwen3.5-2B-GGUF:Q4_K_M"
+          print("RAM-aware multimodal model tiers passed")
+          PY
       - name: Check UI structure and required controls
         run: |
           python - <<'PY'

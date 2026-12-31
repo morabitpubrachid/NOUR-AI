@@ -22,6 +22,8 @@
         <div class="section-label">مساحة العمل</div>
         <button class="nav-item active" type="button"><span>◉</span> المحادثة</button>
         <button class="nav-item" id="tasks-nav" type="button"><span>⌘</span> المهام</button>
+        <button class="nav-item" id="projects-nav" type="button"><span>▣</span> المشاريع</button>
+        <button class="nav-item" id="artifacts-nav" type="button"><span>◇</span> Artifacts</button>
       </div>
       <div class="side-section recent-section">
         <div class="section-label">هذه الجلسة</div>
@@ -65,6 +67,7 @@
           </div>
         </section>
         <section id="chat" class="chat" aria-live="polite" aria-label="المحادثة"></section>
+<section id="studio" class="studio" hidden><div class="studio-head"><div><div class="eyebrow">مساحة العمل</div><h2 id="studio-title">المشاريع</h2></div><button id="studio-close" type="button" class="studio-close">العودة للمحادثة</button></div><section id="projects-view" class="studio-view"><div class="studio-actions"><input id="project-name" maxlength="60" placeholder="اسم المشروع الجديد"><button id="project-create" type="button">＋ مشروع جديد</button></div><div id="project-list" class="project-list"></div></section><section id="artifacts-view" class="studio-view" hidden><div class="artifact-toolbar"><input id="artifact-name" value="artifact.html" aria-label="اسم الملف"><button id="artifact-save" type="button">حفظ</button><button id="artifact-download" type="button">تصدير HTML</button><button id="artifact-preview" type="button">تحديث المعاينة</button></div><textarea id="artifact-code" spellcheck="false" aria-label="كود HTML"></textarea><iframe id="artifact-preview-frame" title="معاينة Artifact" sandbox="allow-scripts"></iframe><p class="studio-note">المعاينة معزولة داخل إطار sandbox. الملفات محفوظة محلياً في هذا المتصفح.</p></section></section>
         <section id="approval" class="approval" hidden>
           <div class="approval-icon">!</div><div class="approval-body"><b>موافقتك مطلوبة</b><p id="approval-text"></p><div><button id="allow" class="approve-btn" type="button">موافق</button><button id="deny" class="deny-btn" type="button">رفض</button></div></div>
         </section>

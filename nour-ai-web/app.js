@@ -28,7 +28,9 @@ function restoreConversation(id){
  chat.replaceChildren();for(const msg of history)bubble(msg.content,msg.role==='user'?'user':'assistant');
  $('#intro').hidden=history.length>0;updateCounters();renderConversationList();closeSidebar();
 }
-const SYSTEM={role:'system',content:'You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.'};
+const INSTRUCTIONS_KEY='nour-ai-custom-instructions-v1';
+function getCustomInstructions(){try{return localStorage.getItem(INSTRUCTIONS_KEY)||''}catch{return ''}}
+const SYSTEM={role:'system',content:'You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.\\n\\nUser custom instructions (follow when safe and relevant):\\n'+getCustomInstructions()};
 async function ask(messages){
  const r=await fetch('/api/v1/chat/completions',{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model||'local-model',messages:[SYSTEM,...messages],temperature:0.7,max_tokens:512})});
  const j=await r.json().catch(()=>({}));
@@ -171,4 +173,24 @@ $('#artifact-save').addEventListener('click',()=>{
 $('#artifact-download').addEventListener('click',()=>{
  const blob=new Blob([$('#artifact-code').value],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download=$('#artifact-name').value.trim()||'artifact.html';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+});
+
+function showSettings(){
+ $('#intro').hidden=true;$('#chat').hidden=true;$('#studio').hidden=true;$('#settings-view').hidden=false;
+ $('#custom-instructions').value=getCustomInstructions();
+ document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));$('#settings-nav').classList.add('active');closeSidebar();
+}
+$('#settings-nav').addEventListener('click',showSettings);
+$('#settings-close').addEventListener('click',()=>{
+ $('#settings-view').hidden=true;$('#chat').hidden=false;$('#intro').hidden=history.length>0;
+ document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));closeSidebar();
+});
+$('#save-instructions').addEventListener('click',()=>{
+ try{localStorage.setItem(INSTRUCTIONS_KEY,$('#custom-instructions').value.trim());$('#settings-status').textContent='تم الحفظ. ستُستخدم التعليمات في الرسائل القادمة.';SYSTEM.content='You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.\\n\\nUser custom instructions (follow when safe and relevant):\\n'+getCustomInstructions();}
+ catch{$('#settings-status').textContent='تعذر الحفظ في مساحة تخزين المتصفح.'}
+});
+$('#clear-instructions').addEventListener('click',()=>{
+ $('#custom-instructions').value='';
+ try{localStorage.removeItem(INSTRUCTIONS_KEY);SYSTEM.content='You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.';$('#settings-status').textContent='تم مسح التعليمات المخصصة.'}
+ catch{$('#settings-status').textContent='تعذر المسح.'}
 });

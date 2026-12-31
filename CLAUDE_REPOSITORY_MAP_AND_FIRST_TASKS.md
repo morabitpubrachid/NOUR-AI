@@ -89,3 +89,22 @@ Before broad implementation, post in PR #2:
 5. A proposed minimal first implementation batch, its acceptance criteria and regression tests.
 
 Then implement the first safe, high-impact batch. Update the PR with evidence at each checkpoint. No broad rewrite, no unsupported feature claims, no direct `main` changes, and no deployment or destructive/data-changing operation without owner approval.
+
+
+## 6. CI evidence observed for PR head `e7de01efaa9c8d1166b35a213e16946371ffc26e`
+
+Observed GitHub Actions runs for the PR head (2026-12-31; statuses can change after this snapshot):
+
+- **NOUR AI UI checks** — completed, success. This validates JS syntax, Python/launcher syntax, static model-tier assertions, and selected UI/proxy structure checks. It is not a browser E2E test.
+- **NOUR AI core tests** — completed, success. Workflow runs `python -m pytest tests/nour_ai_core -q` on Python 3.11.
+- **lint** — completed, failure in the `code-style` job. The failure is because pre-commit hooks modified files, not because the shown hooks reported remaining violations: Ruff fixed one issue and Ruff formatter reformatted two files. The exact auto-fixes reported were in `nour-ai-web/agent.py` and `nour-ai-web/server.py`. The `syntax-errors` and `type-checker` jobs passed.
+- **test** — was still in progress when inspected. Ubuntu Python 3.11/3.12/3.13/3.14 and Windows jobs were running; Chrome job was in progress. Do not call the test workflow green until its final conclusion is checked.
+- **package** — queued at the time of inspection.
+
+### Required CI follow-up
+
+1. Run `pre-commit run --all-files` on the feature branch and commit the deterministic formatting/import-order changes it reports. Do not manually copy log snippets as code edits.
+2. Re-run the full PR checks and verify each final workflow conclusion, including test and package.
+3. Inspect the lint diff carefully before committing; formatting-only changes should not alter behavior.
+4. Record the final run URLs/IDs and exact conclusions in the PR. A successful UI structure check is not proof of browser behavior or model quality.
+5. Do not merge while any required check is failed, queued, or in progress.

@@ -12,7 +12,9 @@ function persistCurrent(){
 }
 function renderConversationList(){
  const list=$('#conversation-list');list.replaceChildren();
+ const query=($('#history-search')?.value||'').trim().toLocaleLowerCase();
  for(const item of conversations){
+  if(query&&!String(item.title||'').toLocaleLowerCase().includes(query))continue;
   const button=document.createElement('button');button.type='button';button.className='recent-item'+(item.id===activeConversationId?' selected':'');button.textContent=item.title||'محادثة جديدة';button.title=item.title||'محادثة جديدة';
   button.addEventListener('click',()=>restoreConversation(item.id));list.append(button);
  }
@@ -71,3 +73,17 @@ form.addEventListener('submit',async e=>{
 promptBox.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
 document.querySelectorAll('.suggestion').forEach(b=>b.addEventListener('click',()=>{promptBox.value=b.dataset.prompt;promptBox.focus()}));
 if(!activeConversationId)activeConversationId='c-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);renderConversationList();updateCounters();connect(false);
+
+$('#history-search').addEventListener('input',renderConversationList);
+$('#delete-chat').addEventListener('click',()=>{
+ if(!activeConversationId)return;
+ const item=conversations.find(x=>x.id===activeConversationId);
+ if(item&&!window.confirm('حذف هذه المحادثة نهائياً من هذا المتصفح؟'))return;
+ conversations=conversations.filter(x=>x.id!==activeConversationId);saveConversations();
+ if(busy&&abort)abort.abort();session++;history=[];activeConversationId=null;messageTotal=0;sessionChars=0;chat.replaceChildren();$('#intro').hidden=false;updateCounters();renderConversationList();closeSidebar();
+});
+$('#export-chat').addEventListener('click',()=>{
+ if(!history.length){bubble('لا توجد رسائل لتصديرها.','assistant');return;}
+ const content=history.map(x=>(x.role==='user'?'## أنت':'## NOUR AI')+'\\n\\n'+String(x.content||'')).join('\\n\\n---\\n\\n');
+ const blob=new Blob([content],{type:'text/markdown;charset=utf-8'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='nour-ai-conversation.md';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+});

@@ -1,3 +1,4 @@
+import io
 import json
 import sys
 import threading
@@ -129,3 +130,42 @@ def test_stop_signal_ends_a_waiting_task(tmp_path):
 	stop.set()
 	thread.join(5)
 	assert task.status == 'cancelled' and not task.steps
+
+
+def test_a_task_where_every_action_failed_is_not_reported_as_done(tmp_path):
+	calls = script(('read_file', {'path': 'no.txt'}), ('finish', {'answer': 'done'}), ('finish', {'answer': 'done'}))
+	task = Task('g', calls, tmp_path)
+	task.run()
+	assert task.status == 'failed'
+	assert task.steps[0]['ok'] is False
+
+
+def test_finish_right_after_a_failure_gets_one_chance_to_correct(tmp_path):
+	calls = script(
+		('write_file', {'path': '../x.txt', 'content': 'a'}),
+		('finish', {'answer': 'done'}),
+		('write_file', {'path': 'x.txt', 'content': 'a'}),
+		('finish', {'answer': 'fixed'}),
+	)
+	task = Task('g', calls, tmp_path)
+	task.run()
+	assert (task.status, task.answer) == ('done', 'fixed')
+	assert (tmp_path / 'workspace' / 'x.txt').read_text() == 'a'
+
+
+def test_the_real_client_is_given_a_grammar_that_lists_only_allowed_tools(tmp_path, monkeypatch):
+	import agent
+
+	bodies = []
+
+	def urlopen(request, timeout):
+		bodies.append(json.loads(request.data))
+		content = json.dumps({'tool': 'finish', 'args': {'answer': 'ok'}})
+		return io.BytesIO(json.dumps({'choices': [{'message': {'content': content}}]}).encode())
+
+	monkeypatch.setattr(agent, 'urlopen', urlopen)
+	Task('g', agent.ask_model, tmp_path, screen=None).run()
+	calls = bodies[0]['response_format']['json_schema']['schema']['anyOf']
+	names = [c['properties']['tool']['const'] for c in calls]
+	assert 'write_file' in names and 'finish' in names
+	assert ('click' in names) == (sys.platform == 'win32')

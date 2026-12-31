@@ -181,7 +181,13 @@ $('#project-create').addEventListener('click',()=>{
  projects.unshift({id:'p-'+Date.now(),name,createdAt:Date.now(),updatedAt:Date.now()});projects=projects.slice(0,100);
  if(writeStore(PROJECTS_KEY,projects)){$('#project-name').value='';renderProjects()}
 });
-const DEFAULT_ARTIFACT='<!doctype html>\n<html lang="ar" dir="rtl">\n<meta charset="utf-8">\n<title>أول Artifact</title>\n<style>body{font:16px system-ui;margin:40px;background:#f6f4ef;color:#292923}main{max-width:650px;margin:auto;background:white;padding:28px;border-radius:16px}button{padding:10px 16px;border:0;border-radius:8px;background:#b96f50;color:white}</style>\n<main><h1>مرحباً بك في NOUR AI</h1><p>هذا أول Artifact تفاعلي. عدّل الكود ثم حدّث المعاينة.</p><button onclick="document.querySelector(\\'p\\').textContent=\\'تم تشغيل التفاعل بنجاح!\\'">جرّب التفاعل</button></main>\n</html>';
+const DEFAULT_ARTIFACT=`<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<title>أول Artifact</title>
+<style>body{font:16px system-ui;margin:40px;background:#f6f4ef;color:#292923}main{max-width:650px;margin:auto;background:white;padding:28px;border-radius:16px}button{padding:10px 16px;border:0;border-radius:8px;background:#b96f50;color:white}</style>
+<main><h1>مرحباً بك في NOUR AI</h1><p>هذا أول Artifact تفاعلي. عدّل الكود ثم حدّث المعاينة.</p><button onclick="document.querySelector('p').textContent='تم تشغيل التفاعل بنجاح!'">جرّب التفاعل</button></main>
+</html>`;
 function loadArtifact(){
  const item=artifacts[0];$('#artifact-name').value=item?.name||'artifact.html';$('#artifact-code').value=item?.code||DEFAULT_ARTIFACT;previewArtifact();
 }

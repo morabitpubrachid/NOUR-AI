@@ -46,6 +46,33 @@ def diagnose():
 		print('   ', ' '.join(re.findall(r'(?:text|class|bounds|package)="[^"]*"', node)))
 
 
+def run_chat(prompt, field):
+    """A plain greeting must receive a model answer in the chat without entering task mode."""
+    open_nour()
+    adb('shell', 'input', 'tap', *field)
+    adb('shell', 'input', 'text', prompt)
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+    time.sleep(2)
+    start = center('إرسال')
+    adb('logcat', '-c')
+    adb('shell', 'input', 'tap', *start)
+    deadline = time.time() + 180
+    while time.time() < deadline:
+        time.sleep(2)
+        lines = [x.split(': ', 1)[-1] for x in adb('logcat', '-d', '-s', 'NOUR:V').splitlines() if ' NOUR ' in x]
+        if any(x.startswith('result: ') for x in lines):
+            final_text = next(x[len('result: '):] for x in reversed(lines) if x.startswith('result: '))
+            adb('shell', 'uiautomator', 'dump', '/sdcard/nour-chat.xml')
+            ui = adb('shell', 'cat', '/sdcard/nour-chat.xml')
+            if final_text not in ui:
+                diagnose()
+                fail('the greeting was answered by the model but not displayed in the chat')
+            print('CHAT VERIFIED: NOUR answered the greeting in the conversation', flush=True)
+            return final_text
+    diagnose()
+    fail('NOUR did not return a conversational greeting answer')
+
+
 def run_task(goal, field, then=None):
 	"""Types the task, starts it, presses approve whenever asked, and returns NOUR's log for the task."""
 	open_nour()
@@ -56,6 +83,9 @@ def run_task(goal, field, then=None):
 	time.sleep(2)
 	# A long task makes the field taller and pushes the button down, so find it now. uiautomator suspends
 	# accessibility services while it dumps; give NOUR's a moment to come back.
+	# This scenario deliberately tests phone control, so explicitly enable task mode.
+	adb('shell', 'input', 'tap', *center('وضع المهام'))
+	time.sleep(1)
 	start = center('إرسال')  # chat-first composer submit button
 	time.sleep(5)
 	adb('logcat', '-c')
@@ -113,7 +143,9 @@ def main():
 	field = center('class="android.widget.EditText"')
 	enable_service()
 	time.sleep(5)
-	results = []
+	greeting = run_chat('السلام عليكم', field)
+	results = [('normal_chat_greeting', bool(greeting))]
+	results.append(('chat_reply_visible_in_conversation', True))
 
 	def report(name, passed, lines):
 		results.append((name, passed))

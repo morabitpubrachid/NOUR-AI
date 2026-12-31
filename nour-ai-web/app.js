@@ -19,7 +19,7 @@ function loadConversations(){try{const value=JSON.parse(localStorage.getItem(STO
 function saveConversations(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(conversations.slice(0,30)))}catch{bubble('تعذر حفظ المحادثات في هذا المتصفح.','assistant')}}
 function persistCurrent(){
  if(!activeConversationId||!history.length)return;
- const item={id:activeConversationId,title:(history.find(x=>x.role==='user')?.content||'محادثة جديدة').slice(0,64),updatedAt:Date.now(),messages:history.slice(-80)};
+ const item={id:activeConversationId,projectId:activeProjectId||null,title:(history.find(x=>x.role==='user')?.content||'محادثة جديدة').slice(0,64),updatedAt:Date.now(),messages:history.slice(-80)};
  conversations=[item,...conversations.filter(x=>x.id!==activeConversationId)].slice(0,30);saveConversations();renderConversationList();
 }
 function renderConversationList(){
@@ -33,7 +33,7 @@ function renderConversationList(){
 }
 function restoreConversation(id){
  const item=conversations.find(x=>x.id===id);if(!item)return;
- if(busy&&abort)abort.abort();session++;activeConversationId=item.id;history=item.messages.slice();messageTotal=history.length;sessionChars=history.reduce((n,x)=>n+(x.content||'').length,0);
+ if(busy&&abort)abort.abort();session++;activeConversationId=item.id;activeProjectId=item.projectId||null;history=item.messages.slice();messageTotal=history.length;sessionChars=history.reduce((n,x)=>n+(x.content||'').length,0);
  chat.replaceChildren();for(const msg of history)bubble(msg.content,msg.role==='user'?'user':'assistant');
  $('#intro').hidden=history.length>0;updateCounters();renderConversationList();closeSidebar();
 }
@@ -177,7 +177,7 @@ function renderProjects(){
   const title=document.createElement('b');title.textContent=project.name;
   const date=document.createElement('small');date.textContent='آخر تحديث: '+new Date(project.updatedAt).toLocaleString();
   const open=document.createElement('button');open.type='button';open.textContent='فتح المشروع';open.addEventListener('click',()=>{activeProjectId=project.id;newChat();$('#studio').hidden=true;$('#chat').hidden=false;$('#intro').hidden=false;bubble('تم فتح المشروع: '+project.name+(project.context?'\\nتم تحميل سياقه في تعليمات المحادثة.':''),'assistant');promptBox.value='تابع العمل على مشروع '+project.name+' وفق سياقه ومتطلباته المحفوظة.';promptBox.focus();});
-  const remove=document.createElement('button');remove.type='button';remove.textContent='حذف';remove.addEventListener('click',()=>{if(!confirm('حذف المشروع؟'))return;projects.splice(index,1);writeStore(PROJECTS_KEY,projects);renderProjects()});
+  const remove=document.createElement('button');remove.type='button';remove.textContent='حذف';remove.addEventListener('click',()=>{if(!confirm('حذف المشروع؟'))return;if(activeProjectId===project.id)activeProjectId=null;conversations=conversations.map(item=>item.projectId===project.id?{...item,projectId:null}:item);saveConversations();projects.splice(index,1);writeStore(PROJECTS_KEY,projects);renderProjects();$('#project-context').value=''});
   card.append(title,date,open,remove);list.append(card);
  });
  if(!projects.length){const empty=document.createElement('p');empty.className='studio-note';empty.textContent='لا توجد مشاريع بعد. أنشئ مشروعاً لتنظيم عملك.';list.append(empty)}

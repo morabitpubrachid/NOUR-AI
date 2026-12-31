@@ -194,3 +194,69 @@ $('#clear-instructions').addEventListener('click',()=>{
  try{localStorage.removeItem(INSTRUCTIONS_KEY);SYSTEM.content='You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.';$('#settings-status').textContent='تم مسح التعليمات المخصصة.'}
  catch{$('#settings-status').textContent='تعذر المسح.'}
 });
+
+
+function showResearch(){
+ $('#intro').hidden=true;
+ $('#chat').hidden=true;
+ $('#studio').hidden=true;
+ $('#settings-view').hidden=true;
+ $('#research-view').hidden=false;
+ document.querySelectorAll('.nav-item').forEach(item=>item.classList.remove('active'));
+ $('#research-nav').classList.add('active');
+ closeSidebar();
+ $('#research-query').focus();
+}
+$('#research-nav').addEventListener('click',showResearch);
+$('#research-close').addEventListener('click',()=>{
+ $('#research-view').hidden=true;
+ $('#chat').hidden=false;
+ $('#intro').hidden=history.length>0;
+ document.querySelectorAll('.nav-item').forEach(item=>item.classList.remove('active'));
+ closeSidebar();
+});
+$('#research-form').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const query=$('#research-query').value.trim();
+ if(!query)return;
+ const button=$('#research-submit');
+ const statusText=$('#research-status');
+ const results=$('#research-results');
+ button.disabled=true;
+ statusText.textContent='جارٍ البحث في الويب…';
+ results.replaceChildren();
+ try{
+  const token=new URLSearchParams(location.hash.slice(1)).get('token')||'';
+  const response=await fetch('/api/search',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','X-Nour-Token':token},
+   body:JSON.stringify({query})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'HTTP '+response.status);
+  statusText.textContent='نتائج البحث عن: '+data.query+' — المصدر: '+data.provider;
+  for(const item of (data.results||[])){
+   if(!item.url)continue;
+   let hostname='';
+   try{hostname=new URL(item.url).hostname}catch{continue}
+   const card=document.createElement('article');
+   card.className='research-result';
+   const link=document.createElement('a');
+   link.href=item.url;
+   link.target='_blank';
+   link.rel='noopener noreferrer';
+   link.textContent=item.title||hostname;
+   const snippet=document.createElement('p');
+   snippet.textContent=item.snippet||'';
+   const source=document.createElement('small');
+   source.textContent=hostname;
+   card.append(link,snippet,source);
+   results.append(card);
+  }
+  if(!results.children.length)statusText.textContent+=' — لم يتم العثور على نتائج قابلة للعرض.';
+ }catch(error){
+  statusText.textContent='تعذر البحث: '+error.message;
+ }finally{
+  button.disabled=false;
+ }
+});

@@ -27,6 +27,13 @@ async function connect(showError=true){
 $('#connect').addEventListener('click',()=>connect());
 function newChat(){if(busy&&abort)abort.abort();history=[];session++;messageTotal=0;sessionChars=0;updateCounters();chat.replaceChildren();$('#recent-title').textContent='محادثة جديدة';$('#intro').hidden=false;promptBox.focus();closeSidebar()}
 $('#new-chat').addEventListener('click',newChat);
+$('#tasks-nav').addEventListener('click',()=>{
+ closeSidebar();
+ if(!window.nourAgentAvailable){bubble('وضع المهام غير متاح في هذا الرابط. افتح رابط التشغيل المحلي الذي يحتوي على #token= من Termux.','assistant');return}
+ const enabled=!$('#agent-mode').checked;$('#agent-mode').checked=enabled;
+ bubble(enabled?'تم تفعيل وضع المهام. اكتب المهمة وسأعرض عليك العمليات التي تحتاج موافقتك.':'تم إيقاف وضع المهام.','assistant');
+ promptBox.focus();
+});
 form.addEventListener('submit',async e=>{
  e.preventDefault();const value=promptBox.value.trim();if(!value||busy)return;busy=true;promptBox.value='';$('#intro').hidden=true;updateTitle(value);bubble(value,'user');messageTotal++;sessionChars+=value.length;updateCounters();send.disabled=true;const wait=bubble('NOUR AI يفكر…','assistant');
  const current=session,question={role:'user',content:value};

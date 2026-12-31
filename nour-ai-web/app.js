@@ -30,7 +30,7 @@ function restoreConversation(id){
 }
 const INSTRUCTIONS_KEY='nour-ai-custom-instructions-v1';
 function getCustomInstructions(){try{return localStorage.getItem(INSTRUCTIONS_KEY)||''}catch{return ''}}
-const SYSTEM={role:'system',content:'You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.\\n\\nUser custom instructions (follow when safe and relevant):\\n'+getCustomInstructions()};
+const SYSTEM={role:'system',content:'You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.\n\nUser custom instructions (follow when safe and relevant):\n'+getCustomInstructions()};
 async function ask(messages){
  const r=await fetch('/api/v1/chat/completions',{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model||'local-model',messages:[SYSTEM,...messages],temperature:0.7,max_tokens:512})});
  const j=await r.json().catch(()=>({}));
@@ -186,7 +186,7 @@ $('#settings-close').addEventListener('click',()=>{
  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));closeSidebar();
 });
 $('#save-instructions').addEventListener('click',()=>{
- try{localStorage.setItem(INSTRUCTIONS_KEY,$('#custom-instructions').value.trim());$('#settings-status').textContent='تم الحفظ. ستُستخدم التعليمات في الرسائل القادمة.';SYSTEM.content='You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.\\n\\nUser custom instructions (follow when safe and relevant):\\n'+getCustomInstructions();}
+ try{localStorage.setItem(INSTRUCTIONS_KEY,$('#custom-instructions').value.trim());$('#settings-status').textContent='تم الحفظ. ستُستخدم التعليمات في الرسائل القادمة.';SYSTEM.content='You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.\n\nUser custom instructions (follow when safe and relevant):\n'+getCustomInstructions();}
  catch{$('#settings-status').textContent='تعذر الحفظ في مساحة تخزين المتصفح.'}
 });
 $('#clear-instructions').addEventListener('click',()=>{

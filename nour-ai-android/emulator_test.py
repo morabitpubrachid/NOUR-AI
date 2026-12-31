@@ -74,7 +74,7 @@ adb('shell', 'input', 'text', 'search-settings')
 adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')  # close the keyboard
 time.sleep(2)
 # Find the button first: uiautomator suspends accessibility services while it dumps.
-start = center('ابدا المهمة')
+start = center('إرسال')  # the chat-first UI starts a task from the composer
 enable_service()
 time.sleep(5)
 adb('shell', 'input', 'tap', *start)

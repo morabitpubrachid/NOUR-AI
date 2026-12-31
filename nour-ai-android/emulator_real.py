@@ -53,7 +53,7 @@ def run_chat(prompt, field):
     adb('shell', 'input', 'text', prompt.replace(' ', '%s'))
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
     time.sleep(2)
-    start = center('إرسال')
+    start = center('إرسال')  # contentDescription, visual arrow unchanged
     adb('logcat', '-c')
     adb('shell', 'input', 'tap', *start)
     deadline = time.time() + 180

@@ -117,6 +117,10 @@ public class NourService extends AccessibilityService {
 		if (running != null) running.interrupt();
 	}
 
+	void cancelFromUi() {
+		stopTask();
+	}
+
 	private String runTask(String goal, final String server, final Link link, final boolean computerModel) throws Exception {
 		if (computerModel && link == null) throw new IllegalArgumentException("ما كاينش حاسوب مربوط");
 		Team.Host host = new Team.Host() {

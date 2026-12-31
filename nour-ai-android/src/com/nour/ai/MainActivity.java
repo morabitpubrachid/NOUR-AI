@@ -202,15 +202,12 @@ public class MainActivity extends Activity {
         try{
           URL base=new URL(endpoint);
           if(!base.getHost().equals("127.0.0.1")&&!base.getHost().equals("localhost")&&!base.getProtocol().equals("https"))throw new java.io.IOException("سيرفر خارجي خاصو HTTPS");
-          JSONObject schema=new JSONObject().put("type","object").put("additionalProperties",false)
-            .put("properties",new JSONObject().put("answer",new JSONObject().put("type","string")))
-            .put("required",new JSONArray().put("answer"));
           JSONArray chatMessages=new JSONArray()
-            .put(new JSONObject().put("role","system").put("content","أنت NOUR AI، مساعد ودود ومفيد. أجب مباشرة بلغة المستخدم ولهجته. إذا قال السلام عليكم فرد بتحية مناسبة. لا تدّع تنفيذ أي إجراء على الهاتف أو الحاسوب. أجب بنص واضح داخل JSON بالمفتاح answer فقط."))
+            .put(new JSONObject().put("role","system").put("content","أنت NOUR AI، مساعد ودود ومفيد. أجب مباشرة بلغة المستخدم ولهجته وبنص عادي واضح. لا تدّع تنفيذ أي إجراء على الهاتف أو الحاسوب."))
             .put(new JSONObject().put("role","user").put("content",prompt));
-          JSONObject body=new JSONObject().put("model","local-model").put("messages",chatMessages).put("temperature",0).put("max_tokens",600)
-            .put("response_format",new JSONObject().put("type","json_schema").put("json_schema",new JSONObject().put("name","reply").put("strict",true).put("schema",schema)))
-            .put("chat_template_kwargs",new JSONObject().put("enable_thinking",false));
+          // Use the portable OpenAI-compatible request supported by llama.cpp and common cloud endpoints.
+          // Avoid provider-specific JSON-schema extensions that can make otherwise healthy models reject chat requests.
+          JSONObject body=new JSONObject().put("model","local-model").put("messages",chatMessages).put("temperature",0).put("max_tokens",600);
           http=(HttpURLConnection)new URL(endpoint+"/v1/chat/completions").openConnection();
           http.setConnectTimeout(10000);http.setReadTimeout(180000);http.setDoOutput(true);http.setRequestProperty("Content-Type","application/json");
           OutputStream out=http.getOutputStream();out.write(body.toString().getBytes("UTF-8"));out.close();
@@ -218,7 +215,13 @@ public class MainActivity extends Activity {
           String raw=new Scanner(in,"UTF-8").useDelimiter("\\A").next();in.close();
           if(code!=200)throw new java.io.IOException("HTTP "+code+": "+raw);
           String content=new JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
-          answer=new JSONObject(content).getString("answer");
+          content=content==null?"":content.trim();
+          // Accept both a plain-text assistant reply and legacy {"answer":"..."} responses.
+          if(content.startsWith("{")){
+            try{answer=new JSONObject(content).optString("answer",content).trim();}
+            catch(org.json.JSONException ignored){answer=content;}
+          }else{answer=content;}
+          if(answer.isEmpty())throw new java.io.IOException("النموذج رجّع جواباً فارغاً");
           break;
         }catch(Exception e){last=e;}finally{if(http!=null)http.disconnect();}
       }

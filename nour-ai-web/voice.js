@@ -1,6 +1,8 @@
 // Voice in and out, and the task mode that talks to agent.py. Loaded after app.js.
 const token=new URLSearchParams(location.hash.slice(1)).get('token')||'';
 if(token)$('#agent-label').hidden=false;
+$('#shutdown').hidden=!token;
+$('#shutdown').addEventListener('click',()=>agent('shutdown',{}).then(()=>bubble('NOUR كيتسد وكيشفّر الملفات. تقدر تغلق هاد الصفحة من بعد ما تسد النافذة السوداء.','assistant')).catch(e=>bubble(e.message,'assistant')));
 function say(text){
  if(!$('#speak').checked||!window.speechSynthesis)return;
  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=$('#lang').value;speechSynthesis.speak(u);

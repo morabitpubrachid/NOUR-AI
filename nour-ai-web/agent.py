@@ -155,6 +155,13 @@ def shared_browser(home):
 	return _browsers.value
 
 
+def close_browser():
+	# Must run on the thread that opened it.
+	if getattr(_browsers, 'value', None) is not None:
+		_browsers.value.close()
+		_browsers.value = None
+
+
 def parse_call(text):
 	start = text.find('{')
 	if start < 0:

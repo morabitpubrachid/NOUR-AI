@@ -7,6 +7,7 @@ the durable SQLite queue for orchestration workers and survive server restarts.
 import json
 import os
 import secrets
+import signal
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,8 +23,9 @@ if str(REPO_ROOT) not in sys.path:
 if str(ROOT) not in sys.path:
 	sys.path.insert(0, str(ROOT))
 
-from agent import Task, check_model_url
+from agent import Task, check_model_url, close_browser
 
+from nour_ai_core import locker
 from nour_ai_core.task_store import TaskStore
 from nour_ai_core.vault import load_vault
 from nour_ai_core.worker import NonRetryableTaskError, Worker
@@ -100,10 +102,69 @@ def agent_command(name, body):
 	return 404, {'error': 'not found'}
 
 
+SHUTDOWN = threading.Event()
+
+
 def start_worker():
 	worker = Worker(TASK_STORE, run_task, worker_id='local-' + secrets.token_hex(4), idle_sleep=0.3, max_idle_sleep=1.0)
-	threading.Thread(target=worker.run_forever, daemon=True).start()
-	return worker
+
+	def work():
+		try:
+			worker.run_forever()
+		finally:
+			close_browser()
+
+	thread = threading.Thread(target=work, daemon=True)
+	thread.start()
+	return worker, thread
+
+
+def locking():
+	return VAULT is not None and os.environ.get('NOUR_LOCK', '1') == '1'
+
+
+def unlock_folders():
+	if locking():
+		for name in locker.FOLDERS:
+			locker.unlock(DATA_HOME, name, VAULT)
+
+
+def lock_folders(worker, thread):
+	"""Stop the agent, close its browser, then encrypt the folders. An interrupted task resumes next time."""
+	worker.stop()
+	if task and task.status in ('running', 'waiting'):
+		task.cancel()
+	thread.join(20)
+	if not locking():
+		return
+	if thread.is_alive():
+		print('الوكيل مازال خدام، الملفات ما تشفراتش. غادي تتشفر فالإغلاق الجاي.', flush=True)
+		return
+	for name in locker.FOLDERS:
+		try:
+			if locker.lock(DATA_HOME, name, VAULT):
+				print('تشفر:', name, flush=True)
+		except (OSError, ValueError) as error:
+			print(f'تعذر تشفير {name}، الملفات باقية كيف كانت: {error}', flush=True)
+
+
+def on_close(stop, finished):
+	"""Ctrl+C, a kill signal and (on Windows) closing the window all end through the same locking path."""
+	signal.signal(signal.SIGTERM, lambda *_: stop())
+	if sys.platform == 'win32':
+		import ctypes
+
+		kind = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)
+
+		def handler(event):
+			if event not in (2, 5, 6):  # close, logoff, shutdown
+				return 0
+			stop()
+			finished.wait(25)  # Windows ends the process when this returns, and after a few seconds anyway
+			return 1
+
+		on_close.handler = kind(handler)  # keep it alive
+		ctypes.windll.kernel32.SetConsoleCtrlHandler(on_close.handler, 1)
 
 
 class H(BaseHTTPRequestHandler):
@@ -229,6 +290,11 @@ class H(BaseHTTPRequestHandler):
 			body = self.body()
 		except (ValueError, json.JSONDecodeError) as error:
 			return self.reply(400, {'error': f'bad JSON: {error}'})
+		if self.path == '/agent/shutdown':
+			# Only from this computer: a paired phone has no such command.
+			self.reply(200, {'status': 'closing'})
+			SHUTDOWN.set()
+			return
 		if not self.path.startswith('/agent/'):
 			return self.reply(404, {'error': 'not found'})
 		return self.reply(*agent_command(self.path.removeprefix('/agent/'), body))
@@ -284,9 +350,20 @@ class H(BaseHTTPRequestHandler):
 if __name__ == '__main__':
 	server = ThreadingHTTPServer(('127.0.0.1', 8787), H)  # fails first if NOUR is already running
 	print('NOUR AI (افتح هاد الرابط بالضبط): http://127.0.0.1:8787/#token=' + TOKEN, flush=True)
-	start_worker()
+	unlock_folders()  # fails here, before any task, if the key does not open them
+	finished = threading.Event()
+	on_close(SHUTDOWN.set, finished)
+	worker, thread = start_worker()
 	if os.environ.get('NOUR_LAN') == '1':
 		import remote
 
 		remote.show(remote.start(agent_command, LLM, DATA_HOME, VAULT)[1])
-	server.serve_forever()
+	threading.Thread(target=server.serve_forever, daemon=True).start()
+	try:
+		while not SHUTDOWN.wait(0.5):
+			pass
+	except KeyboardInterrupt:
+		pass
+	server.shutdown()
+	lock_folders(worker, thread)
+	finished.set()

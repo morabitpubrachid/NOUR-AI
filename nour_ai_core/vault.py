@@ -47,6 +47,12 @@ class Vault:
 		stored = path.read_bytes()
 		self._fernet = Fernet(_dpapi(stored, False) if sys.platform == 'win32' else stored)
 
+	def encrypt(self, data: bytes) -> bytes:
+		return self._fernet.encrypt(data)
+
+	def decrypt(self, token: bytes) -> bytes:
+		return self._fernet.decrypt(token)
+
 	def seal(self, text: str) -> str:
 		return PREFIX + self._fernet.encrypt(text.encode('utf-8')).decode('ascii')
 

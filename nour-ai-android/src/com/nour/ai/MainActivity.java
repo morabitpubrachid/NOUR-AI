@@ -70,12 +70,15 @@ public class MainActivity extends Activity {
     setContentView(root);
   }
   private void showSidebar(){
-    final String[] items={"＋  محادثة جديدة","المهام","المشاريع","البحث على الإنترنت","الإعدادات والذاكرة","حالة المحرك"};
+    final String[] items={"＋  محادثة جديدة","⚙  الإعدادات","◉  حالة الاتصال"};
     new AlertDialog.Builder(this).setTitle("NOUR AI").setItems(items,(d,which)->{
       if(which==0){messages.removeAllViews();messageCount=0;tokenEstimate=0;addMessage("بدأنا محادثة جديدة. كيف نقدر نعاونك؟",false);updateCounters();}
-      else if(which==4)settings();
-      else if(which==5){addMessage("حالة المحرك: "+(mode==0?localServer:(cloudServer.isEmpty()?"Cloud غير مهيأ":cloudServer)),false);}
-      else Toast.makeText(this,"هاد القسم غادي يتفعل مع استكمال واجهته.",Toast.LENGTH_SHORT).show();
+      else if(which==1)settings();
+      else {
+        String local="المحرك المحلي: "+localServer;
+        String cloud=cloudServer.isEmpty()?"Cloud: غير مهيأ":"Cloud: "+cloudServer;
+        new AlertDialog.Builder(this).setTitle("حالة NOUR AI").setMessage(local+"\n"+cloud+"\n\nملاحظة: ظهور العنوان لا يعني أن النموذج شغال؛ الاتصال يتأكد عند إرسال الرسالة.").setPositiveButton("حسناً",null).show();
+      }
     }).show();
   }
   private void updateCounters(){if(counters!=null)counters.setText(messageCount+" رسالة · "+tokenEstimate+" رمز تقريباً");}

@@ -62,7 +62,7 @@ form.addEventListener('submit',async e=>{
  if(!activeConversationId)activeConversationId='c-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
  history.push(question);persistCurrent();
  try{
-  if($('#agent-mode').checked){await runTask(value,wait);return}
+  if($('#agent-mode').checked){await runTask(value,wait);if(current===session){history.push({role:'assistant',content:wait.textContent});persistCurrent();messageTotal++;sessionChars+=wait.textContent.length;updateCounters()}return}
   abort=new AbortController();const answer=await ask([...history,question]);wait.textContent=answer||'لم يصل رد من النموذج.';
   if(answer){say(answer);if(current===session){history.push({role:'assistant',content:answer});persistCurrent();messageTotal++;sessionChars+=answer.length;updateCounters()}}
  }catch(err){wait.textContent=err.name==='AbortError'?'توقف.':'فشل الاتصال بالمحرك المحلي: '+err.message+' — تأكد من تشغيل النموذج المحلي.'}

@@ -75,7 +75,7 @@ def test_cancel_while_waiting_runs_nothing(tmp_path):
 def test_repeating_and_garbage_replies_stop(tmp_path):
 	task = Task('g', lambda messages: '{"tool": "list_files", "args": {}}', tmp_path)
 	task.run()
-	assert task.status == 'failed' and len(task.steps) == 2
+	assert task.status == 'failed' and len(task.steps) == 3
 	task = Task('g', lambda messages: 'no json here', tmp_path)
 	task.run()
 	assert task.status == 'failed'

@@ -94,3 +94,22 @@ def test_nothing_readable_is_left_on_disk(tmp_path):
 	assert store.get(record.task_id).checkpoint == {'note': 'secret-step'}
 	assert store.events(record.task_id)[0]['payload'] == {'goal': 'secret-goal'}
 	assert task.memory() == 'secret-fact'
+
+
+def test_arguments_next_to_the_tool_name_are_accepted(tmp_path):
+	task = Task('g', replies({'tool': 'write_file', 'path': 'a.txt', 'content': 'x'}, {'tool': 'finish'}), tmp_path)
+	task.run()
+	assert (tmp_path / 'workspace' / 'a.txt').read_text() == 'x'
+
+
+def test_a_missing_argument_tells_the_model_what_is_expected(tmp_path):
+	task = Task('g', replies({'tool': 'write_file', 'args': {}}, {'tool': 'finish'}), tmp_path)
+	task.run()
+	assert task.steps[0]['tool'] == 'write_file' and '"content"' in task.steps[0]['result']
+
+
+def test_windows_tools_are_hidden_elsewhere(tmp_path, monkeypatch):
+	monkeypatch.setattr(sys, 'platform', 'linux')
+	model = replies({'tool': 'finish'})
+	Task('g', model, tmp_path).run()
+	assert 'read_screen' not in model.seen[0][0]['content']

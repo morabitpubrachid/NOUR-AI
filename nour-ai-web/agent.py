@@ -20,11 +20,11 @@ MAX_STEPS = 30
 # tool name -> the line the model sees
 TOOLS = {
 	'list_files': '{"path": "."}',
-	'read_file': '{"path": "notes.txt"}',
-	'write_file': '{"path": "notes.txt", "content": "..."}',
-	'make_folder': '{"path": "name"}',
+	'read_file': '{"path": "<file name>"}',
+	'write_file': '{"path": "<the file name the user asked for>", "content": "<text>"}',
+	'make_folder': '{"path": "<folder name>"}',
 	'remember': '{"fact": "something the user asked you to remember"}',
-	'open_url': '{"url": "https://..."}  (the user\'s own browser, you cannot read it)',
+	'open_url': '{"url": "https://..."}  (only shows a page to the user; to use a website call browser_open)',
 	'open_app': '{"name": "program name or path"}',
 	'run_command': '{"command": "..."}',
 	'list_windows': '{}  (Windows)',
@@ -54,8 +54,11 @@ VERIFIER = """You check another agent's work. Judge only by the tool results, no
 Reply with JSON only: {"ok": true or false, "report": "short report in the language of the task"}."""
 
 
-def prompt_for(role):
-	lines = '\n'.join(f'{name} {TOOLS[name]}' for name in ROLES[role])
+WINDOWS_ONLY = {'list_windows', 'read_screen', 'click', 'type_text', 'press_key'}
+
+
+def prompt_for(role, tools):
+	lines = '\n'.join(f'{name} {TOOLS[name]}' for name in tools)
 	return (
 		'You are NOUR AI, the ' + role + " agent working on the user's computer.\n"
 		'Reply with ONE JSON object and nothing else: {"tool": "<name>", "args": {...}}\n'
@@ -105,9 +108,11 @@ def parse_call(text):
 	if start < 0:
 		raise ValueError('no JSON object in the reply')
 	call, _ = json.JSONDecoder().raw_decode(text[start:])
-	if not isinstance(call.get('tool'), str) or not isinstance(call.get('args', {}), dict):
+	# Small models often put the arguments next to "tool" instead of inside "args".
+	args = call['args'] if 'args' in call else {k: v for k, v in call.items() if k != 'tool'}
+	if not isinstance(call.get('tool'), str) or not isinstance(args, dict):
 		raise ValueError('expected {"tool": ..., "args": {...}}')
-	return call['tool'], call.get('args', {})
+	return call['tool'], args
 
 
 class Task:
@@ -274,6 +279,10 @@ class Task:
 			return 'remembered'
 		raise ValueError(f'unknown tool: {tool}')
 
+	def tools_for(self, role):
+		windows = sys.platform == 'win32' or self.screen is not None
+		return [name for name in ROLES[role] if windows or name not in WINDOWS_ONLY]
+
 	def describe_target(self, tool, args):
 		if tool in ('click', 'type_text'):
 			return self.ui().describe(int(args['n']))
@@ -306,7 +315,7 @@ class Task:
 	def messages_for(self, plan, index, done):
 		known = self.memory()
 		role, task = plan[index]['agent'], plan[index]['task']
-		system = prompt_for(role) + ('\nKnown about the user:\n' + known if known else '')
+		system = prompt_for(role, self.tools_for(role)) + ('\nKnown about the user:\n' + known if known else '')
 		if not self.team:
 			return [{'role': 'system', 'content': system}, {'role': 'user', 'content': task}]
 		earlier = ''.join(f'\n- {item}' for item in done)[-1500:]
@@ -333,6 +342,7 @@ class Task:
 				reply = self.model(messages)
 				if self._cancel.is_set():
 					break
+				tool, args = 'error', {}
 				try:
 					tool, args = parse_call(reply)
 					if tool == 'finish':
@@ -348,13 +358,15 @@ class Task:
 							return
 						self.status = 'done'
 						return
-					if tool not in ROLES[plan[index]['agent']]:
+					if tool not in self.tools_for(plan[index]['agent']):
 						raise ValueError(f'unknown tool for this agent: {tool}')
 					key = json.dumps([tool, args], sort_keys=True)
 					seen[key] = seen.get(key, 0) + 1
 					if tool not in ('read_screen', 'browser_read', 'look', 'list_windows', 'press_key') and seen[key] > 2:
-						self.answer, self.status = 'توقفت: النموذج كيعاود نفس الخطوة.', 'failed'
-						return
+						if seen[key] > 3:
+							self.answer, self.status = 'توقفت: النموذج كيعاود نفس الخطوة.', 'failed'
+							return
+						raise ValueError('you already did this; use the result you have, call a different tool, or finish')
 					allowed = True
 					if self.needs_approval(tool, args):
 						self._event.clear()
@@ -369,7 +381,9 @@ class Task:
 						allowed = self._decision
 					result = self.execute(tool, args) if allowed else 'the user refused this action'
 				except Exception as error:
-					tool, args, result = 'error', {}, f'{type(error).__name__}: {error}'
+					result = f'{type(error).__name__}: {error}'
+					if tool in TOOLS:
+						result += f'. {tool} takes {TOOLS[tool]}'
 				agent = plan[index]['agent']
 				self.steps.append({'agent': agent, 'tool': tool, 'args': args, 'result': result[:1000]})
 				self.log(self.steps[-1])

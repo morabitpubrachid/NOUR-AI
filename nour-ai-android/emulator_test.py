@@ -69,7 +69,7 @@ def press_allow():
 	"""The first button of NOUR's overlay. uiautomator cannot be used here: it suspends accessibility services."""
 	windows = adb('shell', 'dumpsys', 'window', 'windows')
 	for block in re.split(r'\n  Window #', windows):
-		if 'ACCESSIBILITY_OVERLAY' in block and 'com.nour.ai' in block:
+		if re.search(r'ty=(2032|ACCESSIBILITY_OVERLAY)', block) and 'package=com.nour.ai' in block:
 			frame = re.search(r'(?:mFrame|\bframe)=\[(\d+),(\d+)\]\[(\d+),(\d+)\]', block)
 			left, bottom = int(frame[1]), int(frame[4])
 			density = int(re.findall(r'\d+', adb('shell', 'wm', 'density'))[-1]) / 160

@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
     mode=p.getInt("uiMode",0); pairedLink=link(); build(); setMode(mode); handleIntent(getIntent());
   }
   private int messageCount=0, tokenEstimate=0;
-  private TextView counters, engineLabel, welcome;
+  private TextView counters, engineLabel, welcome, hint;
   private CheckBox taskMode;
   private Spinner languagePicker;
   private void build(){
@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     status=new TextView(this); status.setText("جارٍ فحص المحرك"); status.setTextColor(muted); status.setTextSize(10); status.setPadding(dp(8),dp(7),dp(8),dp(7)); status.setBackgroundColor(Color.rgb(240,237,229)); head.addView(status); root.addView(head);
     View line=new View(this); line.setBackgroundColor(Color.rgb(231,228,220)); root.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
     welcome=new TextView(this); welcome.setText("✳\n\nأهلاً بك، كيف نقدر نعاونك؟\nفكّر، اسأل، خطّط، وخدم مع NOUR AI."); welcome.setTextColor(ink); welcome.setTextSize(19); welcome.setGravity(Gravity.CENTER); welcome.setLineSpacing(dp(4),1f); welcome.setPadding(dp(6),dp(22),dp(6),dp(18)); root.addView(welcome);
-    TextView hint=new TextView(this); hint.setText("شنو بغيتي نديرو اليوم؟"); hint.setTextColor(muted); hint.setTextSize(12); hint.setGravity(Gravity.CENTER); hint.setPadding(0,0,0,dp(8)); root.addView(hint);
+    hint=new TextView(this); hint.setText("شنو بغيتي نديرو اليوم؟"); hint.setTextColor(muted); hint.setTextSize(12); hint.setGravity(Gravity.CENTER); hint.setPadding(0,0,0,dp(8)); root.addView(hint);
     LinearLayout tabs=new LinearLayout(this); tabs.setGravity(Gravity.CENTER); tabs.setPadding(0,dp(2),0,dp(12));
     String[] names={"بسيط","Cloud","Cloud + بسيط"};
     for(int i=0;i<3;i++){final int n=i; Button x=new Button(this); x.setText(names[i]); x.setTextSize(11); x.setAllCaps(false); x.setTextColor(ink); x.setPadding(dp(1),0,dp(1),0); x.setBackgroundColor(Color.rgb(241,239,233)); x.setOnClickListener(v->setMode(n)); modes[i]=x; LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(42),1); p.setMargins(dp(3),0,dp(3),0); tabs.addView(x,p);}
@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
   private void showSidebar(){
     final String[] items={"＋  محادثة جديدة","⚙  الإعدادات","◉  حالة الاتصال"};
     new AlertDialog.Builder(this).setTitle("NOUR AI").setItems(items,(d,which)->{
-      if(which==0){getPreferences(0).edit().remove("chatHistory").apply();messages.removeAllViews();messageCount=0;tokenEstimate=0;addMessage("بدأنا محادثة جديدة. كيف نقدر نعاونك؟",false);updateCounters();}
+      if(which==0){getPreferences(0).edit().remove("chatHistory").apply();messages.removeAllViews();messageCount=0;tokenEstimate=0;welcome.setVisibility(View.VISIBLE);hint.setVisibility(View.VISIBLE);addMessage("بدأنا محادثة جديدة. كيف نقدر نعاونك؟",false);updateCounters();}
       else if(which==1)settings();
       else {
         String local="المحرك المحلي: "+localServer;
@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
   private void restoreHistory(){
     String saved=getPreferences(0).getString("chatHistory","");
     if(saved.isEmpty())return;
+    welcome.setVisibility(View.GONE); hint.setVisibility(View.GONE);
     messages.removeAllViews();messageCount=0;tokenEstimate=0;
     for(String line:saved.split("\n")){
       if(line.length()<3)continue;
@@ -129,6 +130,7 @@ public class MainActivity extends Activity {
     String task=input.getText().toString().trim(); if(task.isEmpty())return;
     String endpoint=mode==0?localServer:cloudServer;
     if(mode!=0&&(endpoint.trim().isEmpty()||!endpoint.startsWith("https://"))){addMessage("Cloud مازال ما متهيّأش. دخل عنوان سيرفر Cloud آمن (HTTPS) من الإعدادات أولاً.",false);settings();return;}
+    welcome.setVisibility(View.GONE); hint.setVisibility(View.GONE);
     addMessage(task,true); input.setText("");
     language=new String[]{"ar-MA","ar-SA","fr-FR","en-US"}[languagePicker.getSelectedItemPosition()];
     if(!taskMode.isChecked()){

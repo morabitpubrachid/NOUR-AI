@@ -184,6 +184,15 @@ public class MainActivity extends Activity {
       runOnUiThread(()->{if(mode==0)status.setText(ready?"المحرك المحلي متصل":"المحرك المحلي غير شغال");});
     }).start();
   }
+  // Basic greetings work without a model server; other questions still require a real AI engine.
+  private String offlineReply(String prompt){
+    String p=prompt==null?"":prompt.trim().toLowerCase(java.util.Locale.ROOT);
+    if(p.isEmpty())return null;
+    if(p.contains("السلام عليكم")||p.equals("سلام")||p.startsWith("سلام "))return "وعليكم السلام ورحمة الله! مرحبا بيك. أنا NOUR AI. نقدر نرد على التحية بلا اتصال، ولكن باش نجاوب على الأسئلة والمهام بذكاء خاص تشغيل نموذج محلي أو إعداد Cloud آمن.";
+    if(p.equals("مرحبا")||p.equals("مرحباً")||p.equals("اهلا")||p.equals("أهلا")||p.equals("أهلاً")||p.equals("hi")||p.equals("hello"))return "مرحبا بيك! أنا NOUR AI. المحرك الذكي مازال ما متصلش؛ نقدر نحييك دابا، أما الأجوبة على الأسئلة والمهام فتحتاج تشغيل النموذج المحلي أو إعداد Cloud.";
+    if(p.contains("شكون نتا")||p.contains("من أنت")||p.contains("who are you"))return "أنا NOUR AI، مساعد على الهاتف. باش نجاوب على الأسئلة وننفذ المهام بذكاء خاص المحرك المحلي أو Cloud يكون متصل.";
+    return null;
+  }
   private void startChatDirect(final String prompt, final String server, final String fallback){
     new Thread(()->{
       String answer=null; Exception last=null;
@@ -213,11 +222,16 @@ public class MainActivity extends Activity {
           break;
         }catch(Exception e){last=e;}finally{if(http!=null)http.disconnect();}
       }
-      if(answer==null){String detail=last==null?"unknown":(last.getMessage()==null?last.getClass().getSimpleName():last.getMessage());answer="ما قدرتش نوصل للنموذج. تأكد أن المحرك شغال والعنوان صحيح. التفاصيل: "+detail;}
-      final String result=answer;
+      boolean offline=false;
+      if(answer==null){
+        String greeting=offlineReply(prompt);
+        if(greeting!=null){answer=greeting;offline=true;}
+        else {String detail=last==null?"unknown":(last.getMessage()==null?last.getClass().getSimpleName():last.getMessage());answer="ما قدرتش نوصل للنموذج الذكي. المحرك المحلي ما خدامش أو Cloud ما مهيّأش. شغّل نموذج متوافق على "+server+" أو دخل عنوان Cloud HTTPS من الإعدادات. التفاصيل: "+detail;}
+      }
+      final String result=answer; final boolean usedOffline=offline;
       runOnUiThread(()->{
         if(messages.getChildCount()>0){View lastView=messages.getChildAt(messages.getChildCount()-1);if(lastView instanceof TextView&&((TextView)lastView).getText().toString().equals("NOUR كيجاوبك…"))messages.removeView(lastView);}
-        addMessage(result,false);status.setText(result.startsWith("ما قدرتش")?"المحرك غير متاح":"جاهز");if(speakReplies&&tts!=null){tts.setLanguage(Locale.forLanguageTag(language));tts.speak(result,TextToSpeech.QUEUE_FLUSH,null,"nour-reply");}
+        addMessage(result,false);status.setText(usedOffline?"رد ترحيبي محلي · المحرك غير متصل":(result.startsWith("ما قدرتش")?"المحرك غير متاح":"جاهز"));if(speakReplies&&tts!=null){tts.setLanguage(Locale.forLanguageTag(language));tts.speak(result,TextToSpeech.QUEUE_FLUSH,null,"nour-reply");}
       });
     }).start();
   }

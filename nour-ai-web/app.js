@@ -151,6 +151,23 @@ $('#delete-chat').addEventListener('click',()=>{
  conversations=conversations.filter(x=>x.id!==activeConversationId);saveConversations();
  if(busy&&abort)abort.abort();session++;history=[];activeConversationId=null;messageTotal=0;sessionChars=0;chat.replaceChildren();$('#intro').hidden=false;updateCounters();renderConversationList();closeSidebar();
 });
+$('#export-all-chats').addEventListener('click',()=>{
+ persistCurrent();
+ const payload={format:'nour-ai-conversations',version:1,exportedAt:new Date().toISOString(),conversations};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='nour-ai-backup-'+new Date().toISOString().slice(0,10)+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+$('#import-chats').addEventListener('click',()=>$('#import-chats-file').click());
+$('#import-chats-file').addEventListener('change',async event=>{
+ const file=event.target.files?.[0];event.target.value='';if(!file)return;
+ if(file.size>5*1024*1024){bubble('ملف النسخة الاحتياطية أكبر من 5 MB.','assistant');return;}
+ try{
+  const data=JSON.parse(await file.text());if(data?.format!=='nour-ai-conversations'||data?.version!==1||!Array.isArray(data.conversations))throw new Error('format');
+  const incoming=data.conversations.filter(item=>item&&typeof item.id==='string'&&Array.isArray(item.messages)).map(item=>({id:item.id.slice(0,100),projectId:typeof item.projectId==='string'?item.projectId:null,title:String(item.title||'محادثة مستوردة').slice(0,120),updatedAt:Number.isFinite(item.updatedAt)?item.updatedAt:Date.now(),messages:item.messages.filter(msg=>msg&&['user','assistant'].includes(msg.role)&&typeof msg.content==='string').slice(-80).map(msg=>({role:msg.role,content:msg.content.slice(0,100000)}))})).filter(item=>item.messages.length);
+  if(!incoming.length)throw new Error('empty');
+  const map=new Map(conversations.map(item=>[item.id,item]));for(const item of incoming)map.set(item.id,item);conversations=[...map.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,30);
+  saveConversations();renderConversationList();bubble('تم استيراد '+incoming.length+' محادثة.','assistant');
+ }catch{bubble('تعذر استيراد الملف: تأكد أنه نسخة احتياطية صحيحة من NOUR AI.','assistant');}
+});
 $('#export-chat').addEventListener('click',()=>{
  if(!history.length){bubble('لا توجد رسائل لتصديرها.','assistant');return;}
  const content=history.map(x=>(x.role==='user'?'## أنت':'## NOUR AI')+'\\n\\n'+String(x.content||'')).join('\\n\\n---\\n\\n');

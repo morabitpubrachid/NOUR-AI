@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
   private void setMode(int m){
     mode=Math.max(0,Math.min(2,m)); getPreferences(0).edit().putInt("uiMode",mode).apply();
     for(int i=0;i<3;i++){modes[i].setTextColor(i==mode?Color.WHITE:Color.rgb(75,72,65));modes[i].setBackgroundColor(i==mode?Color.rgb(194,105,75):Color.rgb(240,238,232));}
-    String label=mode==0?"بسيط · محلي":(cloudServer.isEmpty()?"Cloud · غير مهيأ":(mode==1?"Cloud متاح":"Cloud + بسيط"));
+    String label=mode==0?"بسيط · محلي":(mode==1?(cloudServer.isEmpty()?"Cloud · غير مهيأ":"Cloud متاح"):(cloudServer.isEmpty()?"Cloud غير مهيأ · المحلي متاح":"Cloud + بسيط"));
     status.setText(label); if(engineLabel!=null)engineLabel.setText(cloudServer.isEmpty()?"● المحرك المحلي":"● المحلي  ·  Cloud"); if(mode==0)checkLocalEngine();
   }
   private void saveHistory(String text,boolean user){
@@ -128,8 +128,9 @@ public class MainActivity extends Activity {
   }
   private void sendTask(){
     String task=input.getText().toString().trim(); if(task.isEmpty())return;
-    String endpoint=mode==0?localServer:cloudServer;
-    if(mode!=0&&(endpoint.trim().isEmpty()||!endpoint.startsWith("https://"))){addMessage("Cloud مازال ما متهيّأش. دخل عنوان سيرفر Cloud آمن (HTTPS) من الإعدادات أولاً.",false);settings();return;}
+    String endpoint=mode==0?localServer:(mode==2&&cloudServer.trim().isEmpty()?localServer:cloudServer);
+    if(mode==1&&(endpoint.trim().isEmpty()||!endpoint.startsWith("https://"))){addMessage("وضع Cloud مازال ما متهيّأش. دخل عنوان سيرفر Cloud آمن (HTTPS) من الإعدادات أولاً.",false);settings();return;}
+    if(mode==2&&!cloudServer.trim().isEmpty()&&!cloudServer.startsWith("https://")){addMessage("عنوان Cloud خاصو يبدأ بـ HTTPS. راجع الإعدادات أو استعمل وضع بسيط.",false);settings();return;}
     welcome.setVisibility(View.GONE); hint.setVisibility(View.GONE);
     addMessage(task,true); input.setText("");
     language=new String[]{"ar-MA","ar-SA","fr-FR","en-US"}[languagePicker.getSelectedItemPosition()];

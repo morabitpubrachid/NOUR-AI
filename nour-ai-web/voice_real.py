@@ -53,6 +53,12 @@ def pad(path):
 
 def main():
 	work = Path(tempfile.mkdtemp())
+	# Fetch the model first, so a slow or failed download is reported as such and not as a recognition failure.
+	from faster_whisper import WhisperModel
+
+	started = time.time()
+	WhisperModel(os.environ.get('NOUR_WHISPER', 'small'), device='cpu', compute_type='int8')
+	print(f'speech model ready after {time.time() - started:.0f}s', flush=True)
 	env = dict(os.environ, NOUR_HOME=str(work / 'home'), PYTHONUTF8='1', NOUR_LLM_URL='http://127.0.0.1:9', NOUR_LOCK='0')
 	log = work / 'server.log'
 	with open(log, 'w', encoding='utf-8') as out:
@@ -83,14 +89,31 @@ def main():
 					],
 				)
 				page = browser.new_page()
+				page.on('console', lambda message: print('page:', message.text, flush=True))
+				page.on(
+					'response',
+					lambda r: print('http', r.status, r.url.split('#')[0], flush=True) if '/agent/stt' in r.url else None,
+				)
 				page.goto(url)
 				page.wait_for_function('localSpeech === true', timeout=30000)
 				page.select_option('#lang', language)
 				page.click('#mic')
 				page.wait_for_timeout(int((seconds + 1) * 1000))
 				page.click('#mic')
-				page.wait_for_selector('.bubble.user', timeout=600000)  # the first case downloads the model
-				heard = page.inner_text('.bubble.user')
+				# A recognised sentence becomes a user bubble; a failure adds a message about the voice or microphone.
+				try:
+					page.wait_for_function(
+						"""() => document.querySelector('.bubble.user') ||
+						[...document.querySelectorAll('.bubble')].some(b => /الصوت|الميكروفون|ما سمعت/.test(b.textContent))""",
+						timeout=240000,
+					)
+				except Exception:
+					print(page.inner_text('body')[-800:])
+					print('mic pressed:', page.get_attribute('#mic', 'aria-pressed'))
+					print(log.read_text(encoding='utf-8')[-3000:])
+					raise
+				said = page.query_selector('.bubble.user')
+				heard = said.inner_text() if said else page.locator('.bubble').last.inner_text()
 				browser.close()
 				found = [w for w in words if w in heard.lower()]
 				ok = len(found) == len(words)

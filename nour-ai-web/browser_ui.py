@@ -25,7 +25,9 @@ class Browser:
 		error = None
 		for channel in channels:
 			try:
-				self.context = self.playwright.chromium.launch_persistent_context(str(profile), channel=channel, headless=headless)
+				self.context = self.playwright.chromium.launch_persistent_context(
+					str(profile), channel=channel, headless=headless
+				)
 				break
 			except Exception as failure:
 				error = failure

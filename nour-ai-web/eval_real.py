@@ -91,7 +91,9 @@ def main():
 	print('--- darija_chat reply:', reply, flush=True)
 
 	check('write_file', 'Create the file hello.txt containing the word NOUR', lambda t, w: 'NOUR' in text(w / 'hello.txt'))
-	check('read_then_write', 'Read notes.txt and save only the room number to room.txt', lambda t, w: '5821' in text(w / 'room.txt'))
+	check(
+		'read_then_write', 'Read notes.txt and save only the room number to room.txt', lambda t, w: '5821' in text(w / 'room.txt')
+	)
 	check(
 		'browser_form',
 		f'Open {url} in the browser, type the name Amina in the form and press Send',

@@ -2,7 +2,7 @@ name: Android NOUR AI
 on:
   push:
     branches: [nour-ai-phone-app]
-    paths: ["nour-ai-android/**", ".github/workflows/nour-ai-android.yml"]
+    paths: ["nour-ai-android/**", "nour-ai-web/**", "nour_ai_core/**", ".github/workflows/nour-ai-android.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,15 +12,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Build APK
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq aapt dalvik-exchange apksigner zipalign android-sdk-platform-23
-          ANDROID_JAR=/usr/lib/android-sdk/platforms/android-23/android.jar nour-ai-android/build.sh
-      - uses: actions/upload-artifact@v4
+      # Keeps one debug signing key so a newer APK installs over the old one.
+      - uses: actions/cache@v4
         with:
-          name: nour-ai-apk
-          path: nour-ai-android/build/nour-ai.apk
+          path: ~/.nour-debug.keystore
+          key: nour-debug-keystore-v1
+      - name: Build APK
+        run: nour-ai-android/build.sh
       - name: Allow the emulator to use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -29,4 +27,29 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
+          profile: pixel_6
           script: python3 nour-ai-android/emulator_test.py nour-ai-android/build/nour-ai.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nour-ai-apk
+          path: nour-ai-android/build/nour-ai.apk
+  release:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nour-ai-apk
+      - name: Publish the preview download (only after the emulator test passed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git archive --format=zip -o nour-ai-computer.zip HEAD nour-ai-web nour_ai_core
+          if gh release view nour-ai-preview >/dev/null 2>&1; then
+            gh release delete nour-ai-preview --yes --cleanup-tag
+          fi
+          gh release create nour-ai-preview nour-ai.apk nour-ai-computer.zip --prerelease --target "$GITHUB_SHA" \
+            --title "NOUR AI preview" --notes "Preview build of $GITHUB_SHA. Debug-signed. nour-ai.apk: Android. nour-ai-computer.zip: Windows and Termux."

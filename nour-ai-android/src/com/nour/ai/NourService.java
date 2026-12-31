@@ -76,7 +76,11 @@ public class NourService extends AccessibilityService {
 	public void onInterrupt() { }
 
 	void start(final String goal, final String server, final String language, final Link link, final boolean computerModel) {
-		if (worker != null) return;
+		if (worker != null) {
+			trace("busy: a task is already running");
+			return;
+		}
+		trace("start: " + goal);
 		speech.setLanguage(Locale.forLanguageTag(language));
 		showPanel();
 		worker = new Thread() {
@@ -110,7 +114,12 @@ public class NourService extends AccessibilityService {
 		if (computerModel && link == null) throw new IllegalArgumentException("ما كاينش حاسوب مربوط");
 		Team.Host host = new Team.Host() {
 			public String model(JSONArray messages, JSONObject schema) throws Exception {
-				return computerModel ? reply(link.request("/v1/chat/completions", body(messages, schema))) : ask(server, messages, schema);
+				long started = System.currentTimeMillis();
+				trace("asking the model");
+				String answer = computerModel ? reply(link.request("/v1/chat/completions", body(messages, schema)))
+					: ask(server, messages, schema);
+				trace("model after " + (System.currentTimeMillis() - started) / 1000 + "s: " + answer);
+				return answer;
 			}
 
 			public String screen() throws Exception {

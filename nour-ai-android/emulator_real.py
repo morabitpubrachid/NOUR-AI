@@ -61,6 +61,8 @@ def run_task(goal, field, start, then=None):
 			time.sleep(2)
 			press_allow()
 			approved = asked
+	print('\n'.join(adb('logcat', '-d', '-s', 'NOUR:V').splitlines()[-40:]))
+	print(adb('shell', 'dumpsys', 'activity', 'activities')[:1500])
 	fail(f'no result for: {goal}')
 
 

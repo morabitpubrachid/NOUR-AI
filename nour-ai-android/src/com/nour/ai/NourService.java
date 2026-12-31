@@ -75,6 +75,37 @@ public class NourService extends AccessibilityService {
 	@Override
 	public void onInterrupt() { }
 
+	/** Ordinary conversation: no screen reading, phone actions, or computer control. */
+	void startChat(final String prompt, final String server, final String language) {
+		if (worker != null) { trace("busy: a task is already running"); return; }
+		trace("chat: " + prompt);
+		if (speech != null) speech.setLanguage(Locale.forLanguageTag(language));
+		showPanel();
+		worker = new Thread() {
+			public void run() {
+				String result;
+				try {
+					JSONObject schema = new JSONObject().put("type", "object").put("additionalProperties", false)
+						.put("properties", new JSONObject().put("answer", new JSONObject().put("type", "string")))
+						.put("required", new JSONArray().put("answer"));
+						JSONArray messages = new JSONArray()
+						.put(new JSONObject().put("role", "system").put("content",
+							"أنت NOUR AI، مساعد ودود ومفيد. أجب مباشرة بلغة المستخدم ولهجته. " +
+							"إذا قال السلام عليكم فرد بتحية مناسبة. لا تدّع تنفيذ أي إجراء على الهاتف أو الحاسوب. " +
+							"أجب بنص واضح ومختصر داخل JSON بالمفتاح answer فقط."))
+						.put(new JSONObject().put("role", "user").put("content", prompt));
+					result = new JSONObject(ask(server, messages, schema)).getString("answer");
+				} catch (InterruptedException e) { result = "تلغات المحادثة."; }
+				catch (Exception e) {
+					String detail = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+					result = "ما قدرتش نوصل للنموذج. تأكد أن المحرك خدام على " + server + ". التفاصيل: " + detail;
+				}
+				trace("chat result: " + result); finishTask(result);
+			}
+		};
+		worker.start();
+	}
+
 	void start(final String goal, final String server, final String language, final Link link, final boolean computerModel) {
 		if (worker != null) {
 			trace("busy: a task is already running");

@@ -78,16 +78,27 @@ public class MainActivity extends Activity {
     setContentView(root);
   }
   private void showSidebar(){
-    final String[] items={"＋  محادثة جديدة","⚙  الإعدادات","◉  حالة الاتصال"};
-    new AlertDialog.Builder(this).setTitle("NOUR AI").setItems(items,(d,which)->{
-      if(which==0){getPreferences(0).edit().remove("chatHistory").apply();messages.removeAllViews();messageCount=0;tokenEstimate=0;welcome.setVisibility(View.VISIBLE);hint.setVisibility(View.VISIBLE);addMessage("بدأنا محادثة جديدة. كيف نقدر نعاونك؟",false);updateCounters();}
-      else if(which==1)settings();
-      else {
-        String local="المحرك المحلي: "+localServer;
-        String cloud=cloudServer.isEmpty()?"Cloud: غير مهيأ":"Cloud: "+cloudServer;
-        new AlertDialog.Builder(this).setTitle("حالة NOUR AI").setMessage(local+"\n"+cloud+"\n\nملاحظة: ظهور العنوان لا يعني أن النموذج شغال؛ الاتصال يتأكد عند إرسال الرسالة.").setPositiveButton("حسناً",null).show();
-      }
-    }).show();
+    final Dialog drawer=new Dialog(this);
+    LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(20),dp(28),dp(16),dp(18));panel.setBackgroundColor(Color.rgb(250,249,246));
+    TextView heading=new TextView(this);heading.setText("NOUR AI");heading.setTextSize(22);heading.setTypeface(null,1);heading.setTextColor(Color.rgb(48,47,43));heading.setPadding(dp(4),dp(8),0,dp(4));panel.addView(heading);
+    TextView sub=new TextView(this);sub.setText("مساعدك الذكي");sub.setTextSize(12);sub.setTextColor(Color.rgb(130,127,118));sub.setPadding(dp(4),0,0,dp(24));panel.addView(sub);
+    addDrawerItem(panel,"＋","محادثة جديدة",()->{getPreferences(0).edit().remove("chatHistory").apply();messages.removeAllViews();messageCount=0;tokenEstimate=0;welcome.setVisibility(View.VISIBLE);hint.setVisibility(View.VISIBLE);addMessage("بدأنا محادثة جديدة. كيف نقدر نعاونك؟",false);updateCounters();drawer.dismiss();});
+    addDrawerItem(panel,"⚙","الإعدادات",()->{drawer.dismiss();settings();});
+    addDrawerItem(panel,"◉","حالة الاتصال",()->{drawer.dismiss();String local="المحرك المحلي: "+localServer;String cloud=cloudServer.isEmpty()?"Cloud: غير مهيأ":"Cloud: "+cloudServer;new AlertDialog.Builder(this).setTitle("حالة NOUR AI").setMessage(local+"\n"+cloud+"\n\nظهور العنوان لا يعني أن النموذج شغال؛ حالة الاتصال كتتأكد عند إرسال الرسالة.").setPositiveButton("حسناً",null).show();});
+    View divider=new View(this);divider.setBackgroundColor(Color.rgb(231,228,220));LinearLayout.LayoutParams dpLine=new LinearLayout.LayoutParams(-1,dp(1));dpLine.topMargin=dp(16);dpLine.bottomMargin=dp(14);panel.addView(divider,dpLine);
+    TextView modesTitle=new TextView(this);modesTitle.setText("أوضاع التشغيل");modesTitle.setTextColor(Color.rgb(130,127,118));modesTitle.setTextSize(12);modesTitle.setPadding(dp(4),0,0,dp(8));panel.addView(modesTitle);
+    addDrawerItem(panel,"◌","بسيط · محلي",()->{setMode(0);drawer.dismiss();});
+    addDrawerItem(panel,"☁","Cloud",()->{setMode(1);drawer.dismiss();});
+    addDrawerItem(panel,"⇄","Cloud + بسيط",()->{setMode(2);drawer.dismiss();});
+    drawer.setContentView(panel);
+    Window w=drawer.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(dp(300),-1);w.setGravity(Gravity.START);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams a=w.getAttributes();a.dimAmount=.28f;w.setAttributes(a);}
+    drawer.show();if(w!=null)w.setLayout(dp(300),-1);
+  }
+  private void addDrawerItem(LinearLayout panel,String icon,String label,Runnable action){
+    LinearLayout item=new LinearLayout(this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(dp(12),0,dp(8),0);item.setBackgroundColor(Color.TRANSPARENT);
+    TextView symbol=new TextView(this);symbol.setText(icon);symbol.setTextSize(19);symbol.setTextColor(Color.rgb(194,105,75));symbol.setGravity(Gravity.CENTER);item.addView(symbol,new LinearLayout.LayoutParams(dp(34),dp(48)));
+    TextView title=new TextView(this);title.setText(label);title.setTextSize(14);title.setTextColor(Color.rgb(48,47,43));title.setPadding(dp(10),0,0,0);item.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
+    item.setOnClickListener(v->action.run());panel.addView(item,new LinearLayout.LayoutParams(-1,dp(48)));
   }
   private void updateCounters(){if(counters!=null)counters.setText(messageCount+" رسالة · "+tokenEstimate+" رمز تقريباً");}
   private void setMode(int m){

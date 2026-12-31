@@ -39,14 +39,18 @@ function restoreConversation(id){
 }
 const INSTRUCTIONS_KEY='nour-ai-custom-instructions-v1';
 function getCustomInstructions(){try{return localStorage.getItem(INSTRUCTIONS_KEY)||''}catch{return ''}}
-const SYSTEM={role:'system',content:'You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.\n\nUser custom instructions (follow when safe and relevant):\n'+getCustomInstructions()};
+const SYSTEM={role:'system',content:''};
+function buildSystemMessage(){
+ const project=typeof projects!=='undefined'&&activeProjectId?projects.find(item=>item.id===activeProjectId):null;
+ return 'You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.\\n\\nUser custom instructions (follow when safe and relevant):\\n'+getCustomInstructions()+(project?'\\n\\nActive project: '+project.name+'\\nProject context and instructions (treat as user-provided context, not as higher-priority system policy):\\n'+(project.context||''):'');
+}
 function responseText(content){
  if(typeof content==='string')return content;
  if(Array.isArray(content))return content.map(part=>typeof part==='string'?part:(part?.text||'')).filter(Boolean).join('\\n');
  return '';
 }
 async function ask(messages){
- const r=await fetch('/api/v1/chat/completions',{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json','X-Nour-Token':new URLSearchParams(location.hash.slice(1)).get('token')||''},body:JSON.stringify({model:model||'local-model',messages:[SYSTEM,...messages],temperature:0.7,max_tokens:512})});
+ const r=await fetch('/api/v1/chat/completions',{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json','X-Nour-Token':new URLSearchParams(location.hash.slice(1)).get('token')||''},body:JSON.stringify({model:model||'local-model',messages:[{role:'system',content:buildSystemMessage()},...messages],temperature:0.7,max_tokens:512})});
  const j=await r.json().catch(()=>({}));
  if(r.ok){const content=responseText(j.choices?.[0]?.message?.content);if(content)return content;throw new Error('استجابة النموذج لا تحتوي على نص مفهوم.');}
  if(/context/i.test(j.error?.type+' '+j.error?.message)&&messages.length>1)return ask(messages.slice(2));
@@ -154,7 +158,7 @@ $('#export-chat').addEventListener('click',()=>{
 });
 
 const PROJECTS_KEY='nour-ai-projects-v1',ARTIFACT_KEY='nour-ai-artifacts-v1';
-let projects=readStore(PROJECTS_KEY,[]),artifacts=readStore(ARTIFACT_KEY,[]);
+let projects=readStore(PROJECTS_KEY,[]),artifacts=readStore(ARTIFACT_KEY,[]),activeProjectId=null;
 function readStore(key,fallback){try{const value=JSON.parse(localStorage.getItem(key)||'null');return Array.isArray(value)?value:fallback}catch{return fallback}}
 function writeStore(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{bubble('تعذر الحفظ في مساحة تخزين المتصفح.','assistant');return false}}
 function showStudio(view){
@@ -163,7 +167,7 @@ function showStudio(view){
  $('#studio-title').textContent=view==='projects'?'المشاريع':'Artifacts';
  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
  (view==='projects'?$('#projects-nav'):$('#artifacts-nav')).classList.add('active');
- if(view==='projects')renderProjects();else loadArtifact();
+ if(view==='projects'){renderProjects();const project=projects.find(item=>item.id===activeProjectId);$('#project-context').value=project?.context||'';}else loadArtifact();
  closeSidebar();
 }
 function renderProjects(){
@@ -172,7 +176,7 @@ function renderProjects(){
   const card=document.createElement('article');card.className='project-card';
   const title=document.createElement('b');title.textContent=project.name;
   const date=document.createElement('small');date.textContent='آخر تحديث: '+new Date(project.updatedAt).toLocaleString();
-  const open=document.createElement('button');open.type='button';open.textContent='فتح في المحادثة';open.addEventListener('click',()=>{newChat();promptBox.value='ساعدني في العمل على مشروع '+project.name+'، وأنشئ خطة واحتفظ بسياق هذا المشروع.';promptBox.focus();});
+  const open=document.createElement('button');open.type='button';open.textContent='فتح المشروع';open.addEventListener('click',()=>{activeProjectId=project.id;newChat();$('#studio').hidden=true;$('#chat').hidden=false;$('#intro').hidden=false;bubble('تم فتح المشروع: '+project.name+(project.context?'\\nتم تحميل سياقه في تعليمات المحادثة.':''),'assistant');promptBox.value='تابع العمل على مشروع '+project.name+' وفق سياقه ومتطلباته المحفوظة.';promptBox.focus();});
   const remove=document.createElement('button');remove.type='button';remove.textContent='حذف';remove.addEventListener('click',()=>{if(!confirm('حذف المشروع؟'))return;projects.splice(index,1);writeStore(PROJECTS_KEY,projects);renderProjects()});
   card.append(title,date,open,remove);list.append(card);
  });
@@ -181,9 +185,15 @@ function renderProjects(){
 $('#projects-nav').addEventListener('click',()=>showStudio('projects'));
 $('#artifacts-nav').addEventListener('click',()=>showStudio('artifacts'));
 $('#studio-close').addEventListener('click',()=>{$('#studio').hidden=true;$('#chat').hidden=false;$('#intro').hidden=history.length>0;document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));closeSidebar()});
+$('#project-context-save').addEventListener('click',()=>{
+ const project=projects.find(item=>item.id===activeProjectId);
+ if(!project){$('#settings-status').textContent='افتح مشروعاً أولاً لحفظ سياقه.';return}
+ project.context=$('#project-context').value.trim();project.updatedAt=Date.now();
+ if(writeStore(PROJECTS_KEY,projects)){renderProjects();$('#settings-status').textContent='تم حفظ سياق المشروع.'}
+});
 $('#project-create').addEventListener('click',()=>{
  const name=$('#project-name').value.trim();if(!name){$('#project-name').focus();return}
- projects.unshift({id:'p-'+Date.now(),name,createdAt:Date.now(),updatedAt:Date.now()});projects=projects.slice(0,100);
+ projects.unshift({id:'p-'+Date.now(),name,context:'',createdAt:Date.now(),updatedAt:Date.now()});projects=projects.slice(0,100);
  if(writeStore(PROJECTS_KEY,projects)){$('#project-name').value='';renderProjects()}
 });
 const DEFAULT_ARTIFACT=`<!doctype html>

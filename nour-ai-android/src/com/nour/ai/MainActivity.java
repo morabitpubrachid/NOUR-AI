@@ -31,37 +31,66 @@ public class MainActivity extends Activity {
     language=p.getString("language","ar-MA"); computerModel=p.getBoolean("computerModel",false);
     mode=p.getInt("uiMode",0); pairedLink=link(); build(); setMode(mode); handleIntent(getIntent());
   }
+  private int messageCount=0, tokenEstimate=0;
+  private TextView counters, engineLabel, welcome;
+  private CheckBox taskMode;
+  private Spinner languagePicker;
   private void build(){
-    LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(16),dp(12),dp(16),dp(10)); root.setBackgroundColor(Color.rgb(12,15,23));
-    LinearLayout head=new LinearLayout(this); head.setGravity(Gravity.CENTER_VERTICAL);
-    TextView mark=new TextView(this); mark.setText("✦"); mark.setTextSize(24); mark.setTextColor(-1); mark.setPadding(dp(12),dp(5),dp(12),dp(5)); mark.setBackgroundColor(Color.rgb(91,78,190)); head.addView(mark);
-    TextView brand=new TextView(this); brand.setText("  NOUR AI\n  مساعدك الذكي"); brand.setTextSize(17); brand.setTextColor(-1); head.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-    status=new TextView(this); status.setTextColor(Color.rgb(135,220,180)); status.setTextSize(11); head.addView(status); root.addView(head);
-    TextView welcome=new TextView(this); welcome.setText("أهلاً بك، كيف نقدر نعاونك؟\nاسأل، ناقش، خطّط، أو اطلب مني ننجز مهمة."); welcome.setTextColor(-1); welcome.setTextSize(18); welcome.setGravity(Gravity.CENTER); welcome.setPadding(dp(4),dp(24),dp(4),dp(16)); root.addView(welcome);
-    LinearLayout tabs=new LinearLayout(this); tabs.setGravity(Gravity.CENTER);
+    final int ink=Color.rgb(48,47,43), muted=Color.rgb(130,127,118), paper=Color.rgb(250,249,246);
+    LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(15),dp(10),dp(15),dp(9)); root.setBackgroundColor(paper);
+    LinearLayout head=new LinearLayout(this); head.setGravity(Gravity.CENTER_VERTICAL); head.setPadding(0,dp(5),0,dp(12));
+    Button menu=new Button(this); menu.setText("☰"); menu.setTextSize(19); menu.setTextColor(ink); menu.setAllCaps(false); menu.setBackgroundColor(Color.TRANSPARENT); head.addView(menu,new LinearLayout.LayoutParams(dp(44),dp(44))); menu.setOnClickListener(v->showSidebar());
+    TextView mark=new TextView(this); mark.setText("N"); mark.setTextSize(20); mark.setTypeface(null,1); mark.setTextColor(Color.WHITE); mark.setGravity(Gravity.CENTER); mark.setBackgroundColor(Color.rgb(197,108,76)); head.addView(mark,new LinearLayout.LayoutParams(dp(38),dp(38)));
+    TextView brand=new TextView(this); brand.setText("  NOUR AI\n  مساعدك الذكي"); brand.setTextSize(15); brand.setTextColor(ink); brand.setTypeface(null,1); head.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+    status=new TextView(this); status.setText("جارٍ فحص المحرك"); status.setTextColor(muted); status.setTextSize(10); status.setPadding(dp(8),dp(7),dp(8),dp(7)); status.setBackgroundColor(Color.rgb(240,237,229)); head.addView(status); root.addView(head);
+    View line=new View(this); line.setBackgroundColor(Color.rgb(231,228,220)); root.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+    welcome=new TextView(this); welcome.setText("✳\n\nأهلاً بك، كيف نقدر نعاونك؟\nفكّر، اسأل، خطّط، وخدم مع NOUR AI."); welcome.setTextColor(ink); welcome.setTextSize(19); welcome.setGravity(Gravity.CENTER); welcome.setLineSpacing(dp(4),1f); welcome.setPadding(dp(6),dp(22),dp(6),dp(18)); root.addView(welcome);
+    TextView hint=new TextView(this); hint.setText("شنو بغيتي نديرو اليوم؟"); hint.setTextColor(muted); hint.setTextSize(12); hint.setGravity(Gravity.CENTER); hint.setPadding(0,0,0,dp(8)); root.addView(hint);
+    LinearLayout tabs=new LinearLayout(this); tabs.setGravity(Gravity.CENTER); tabs.setPadding(0,dp(2),0,dp(12));
     String[] names={"بسيط","Cloud","Cloud + بسيط"};
-    for(int i=0;i<3;i++){final int n=i; Button x=new Button(this); x.setText(names[i]); x.setTextSize(11); x.setAllCaps(false); x.setPadding(dp(1),0,dp(1),0); x.setOnClickListener(v->setMode(n)); modes[i]=x; tabs.addView(x,new LinearLayout.LayoutParams(0,dp(45),1));}
+    for(int i=0;i<3;i++){final int n=i; Button x=new Button(this); x.setText(names[i]); x.setTextSize(11); x.setAllCaps(false); x.setTextColor(ink); x.setPadding(dp(1),0,dp(1),0); x.setBackgroundColor(Color.rgb(241,239,233)); x.setOnClickListener(v->setMode(n)); modes[i]=x; LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(42),1); p.setMargins(dp(3),0,dp(3),0); tabs.addView(x,p);}
     root.addView(tabs);
-    scroll=new ScrollView(this); messages=new LinearLayout(this); messages.setOrientation(1); messages.setPadding(0,dp(10),0,dp(10)); scroll.addView(messages); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+    scroll=new ScrollView(this); scroll.setFillViewport(true); messages=new LinearLayout(this); messages.setOrientation(1); messages.setPadding(dp(2),dp(8),dp(2),dp(12)); scroll.addView(messages); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
     addMessage("السلام عليكم! أنا NOUR AI. اكتب رسالتك لنبدأ.",false);
-    LinearLayout compose=new LinearLayout(this); compose.setGravity(Gravity.CENTER_VERTICAL); compose.setPadding(dp(6),dp(4),dp(6),dp(4)); compose.setBackgroundColor(Color.rgb(29,36,50));
-    input=new EditText(this); input.setTextColor(-1); input.setHintTextColor(Color.rgb(150,160,178)); input.setHint("اكتب رسالتك إلى NOUR..."); input.setTextSize(15); input.setMinLines(1); input.setMaxLines(4); compose.addView(input,new LinearLayout.LayoutParams(0,-2,1));
-    Button send=new Button(this); send.setText("إرسال"); send.setAllCaps(false); send.setOnClickListener(v->sendTask()); compose.addView(send); root.addView(compose);
-    LinearLayout actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER);
-    Button mic=new Button(this); mic.setText("🎙 تكلم"); mic.setAllCaps(false); mic.setOnClickListener(v->listen());
-    Button settings=new Button(this); settings.setText("⚙ الإعدادات"); settings.setAllCaps(false); settings.setOnClickListener(v->settings());
-    actions.addView(mic,new LinearLayout.LayoutParams(0,dp(46),1)); actions.addView(settings,new LinearLayout.LayoutParams(0,dp(46),1)); root.addView(actions);
-    TextView safety=new TextView(this); safety.setText("كل ضغطة أو كتابة أو إجراء تحكّم يحتاج موافقتك."); safety.setTextColor(Color.rgb(130,142,160)); safety.setTextSize(10); safety.setGravity(Gravity.CENTER); root.addView(safety);
+    LinearLayout meta=new LinearLayout(this); meta.setGravity(Gravity.CENTER_VERTICAL); meta.setPadding(dp(4),dp(4),dp(4),dp(5));
+    engineLabel=new TextView(this); engineLabel.setText("● المحرك المحلي"); engineLabel.setTextColor(Color.rgb(150,143,129)); engineLabel.setTextSize(10); meta.addView(engineLabel,new LinearLayout.LayoutParams(0,-2,1));
+    counters=new TextView(this); counters.setText("0 رسالة · 0 رمز تقريباً"); counters.setTextColor(muted); counters.setTextSize(10); meta.addView(counters); root.addView(meta);
+    LinearLayout compose=new LinearLayout(this); compose.setOrientation(1); compose.setPadding(dp(11),dp(7),dp(8),dp(6)); compose.setBackgroundColor(Color.WHITE);
+    android.graphics.drawable.GradientDrawable edge=new android.graphics.drawable.GradientDrawable(); edge.setColor(Color.WHITE); edge.setCornerRadius(dp(18)); edge.setStroke(dp(1),Color.rgb(222,218,209)); compose.setBackground(edge);
+    input=new EditText(this); input.setTextColor(ink); input.setHintTextColor(Color.rgb(160,155,145)); input.setHint("اكتب رسالتك إلى NOUR..."); input.setTextSize(15); input.setMinLines(2); input.setMaxLines(5); input.setPadding(dp(7),dp(6),dp(7),dp(6)); input.setBackgroundColor(Color.TRANSPARENT); compose.addView(input,new LinearLayout.LayoutParams(-1,-2));
+    LinearLayout tools=new LinearLayout(this); tools.setGravity(Gravity.CENTER_VERTICAL);
+    Button mic=new Button(this); mic.setText("🎙"); mic.setTextSize(17); mic.setAllCaps(false); mic.setTextColor(ink); mic.setBackgroundColor(Color.TRANSPARENT); mic.setOnClickListener(v->listen()); tools.addView(mic,new LinearLayout.LayoutParams(dp(43),dp(42)));
+    languagePicker=new Spinner(this); languagePicker.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"الدارجة","العربية","Français","English"})); String[] codes={"ar-MA","ar-SA","fr-FR","en-US"}; for(int i=0;i<codes.length;i++)if(codes[i].equals(language))languagePicker.setSelection(i); languagePicker.setBackgroundColor(Color.TRANSPARENT); tools.addView(languagePicker,new LinearLayout.LayoutParams(dp(100),dp(42)));
+    taskMode=new CheckBox(this); taskMode.setText("وضع المهام"); taskMode.setTextSize(10); taskMode.setTextColor(muted); taskMode.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(190,105,75))); tools.addView(taskMode,new LinearLayout.LayoutParams(0,dp(42),1));
+    Button send=new Button(this); send.setText("↑"); send.setTextSize(23); send.setTextColor(Color.WHITE); send.setAllCaps(false); send.setBackgroundColor(Color.rgb(194,105,75)); send.setOnClickListener(v->sendTask()); tools.addView(send,new LinearLayout.LayoutParams(dp(48),dp(43)));
+    compose.addView(tools); root.addView(compose);
+    LinearLayout bottom=new LinearLayout(this); bottom.setGravity(Gravity.CENTER_VERTICAL); bottom.setPadding(dp(2),dp(5),dp(2),0);
+    TextView safety=new TextView(this); safety.setText("NOUR قد يخطئ؛ راجع المعلومات المهمة."); safety.setTextColor(muted); safety.setTextSize(9); bottom.addView(safety,new LinearLayout.LayoutParams(0,-2,1));
+    Button stop=new Button(this); stop.setText("■ إيقاف"); stop.setTextSize(10); stop.setAllCaps(false); stop.setTextColor(muted); stop.setBackgroundColor(Color.TRANSPARENT); stop.setOnClickListener(v->{if(NourService.instance!=null){NourService.instance.cancelFromUi();addMessage("طلبت إيقاف المهمة.",false);}}); bottom.addView(stop); root.addView(bottom);
     setContentView(root);
   }
+  private void showSidebar(){
+    final String[] items={"＋  محادثة جديدة","المهام","المشاريع","البحث على الإنترنت","الإعدادات والذاكرة","حالة المحرك"};
+    new AlertDialog.Builder(this).setTitle("NOUR AI").setItems(items,(d,which)->{
+      if(which==0){messages.removeAllViews();messageCount=0;tokenEstimate=0;addMessage("بدأنا محادثة جديدة. كيف نقدر نعاونك؟",false);updateCounters();}
+      else if(which==4)settings();
+      else if(which==5){addMessage("حالة المحرك: "+(mode==0?localServer:(cloudServer.isEmpty()?"Cloud غير مهيأ":cloudServer)),false);}
+      else Toast.makeText(this,"هاد القسم غادي يتفعل مع استكمال واجهته.",Toast.LENGTH_SHORT).show();
+    }).show();
+  }
+  private void updateCounters(){if(counters!=null)counters.setText(messageCount+" رسالة · "+tokenEstimate+" رمز تقريباً");}
   private void setMode(int m){
     mode=Math.max(0,Math.min(2,m)); getPreferences(0).edit().putInt("uiMode",mode).apply();
-    for(int i=0;i<3;i++){modes[i].setTextColor(-1);modes[i].setBackgroundColor(i==mode?Color.rgb(91,78,190):Color.rgb(35,43,58));}
-    status.setText(mode==0?"بسيط · محلي":(cloudServer.isEmpty()?"Cloud · الإعداد مطلوب":(mode==1?"Cloud":"Cloud + بسيط")));
+    for(int i=0;i<3;i++){modes[i].setTextColor(i==mode?Color.WHITE:Color.rgb(75,72,65));modes[i].setBackgroundColor(i==mode?Color.rgb(194,105,75):Color.rgb(240,238,232));}
+    String label=mode==0?"بسيط · محلي":(cloudServer.isEmpty()?"Cloud · غير مهيأ":(mode==1?"Cloud متاح":"Cloud + بسيط"));
+    status.setText(label); if(engineLabel!=null)engineLabel.setText(cloudServer.isEmpty()?"● المحرك المحلي":"● المحلي  ·  Cloud");
   }
   private void addMessage(String text,boolean user){
-    TextView b=new TextView(this); b.setText(text); b.setTextColor(-1); b.setTextSize(15); b.setPadding(dp(13),dp(10),dp(13),dp(10)); b.setBackgroundColor(user?Color.rgb(76,65,157):Color.rgb(29,38,54));
-    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,dp(5),0,dp(5)); messages.addView(b,lp); scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    TextView b=new TextView(this); b.setText(text); b.setTextColor(user?Color.WHITE:Color.rgb(55,53,48)); b.setTextSize(15); b.setLineSpacing(dp(3),1f); b.setPadding(dp(14),dp(11),dp(14),dp(11));
+    android.graphics.drawable.GradientDrawable bubble=new android.graphics.drawable.GradientDrawable(); bubble.setColor(user?Color.rgb(190,105,75):Color.rgb(241,239,233)); bubble.setCornerRadius(dp(16)); b.setBackground(bubble);
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2); lp.width=(int)(getResources().getDisplayMetrics().widthPixels*.84); lp.gravity=user?Gravity.RIGHT:Gravity.LEFT; lp.setMargins(dp(2),dp(5),dp(2),dp(5)); messages.addView(b,lp);
+    if(!text.startsWith("بدأت المهمة")){messageCount++;tokenEstimate+=Math.max(1,text.length()/4);updateCounters();}
+    scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
   }
   private void sendTask(){
     String task=input.getText().toString().trim(); if(task.isEmpty())return;
@@ -70,7 +99,7 @@ public class MainActivity extends Activity {
     addMessage(task,true); input.setText("");
     if(NourService.instance==null){addMessage("فعّل خدمة NOUR AI من إعدادات الوصول الموجودة داخل الإعدادات.",false);return;}
     addMessage("بدأت المهمة. غادي نطلب موافقتك قبل كل ضغطة أو كتابة أو إجراء تحكّم.",false); status.setText("المهمة خدامة…");
-    NourService.instance.start(task,endpoint,language,pairedLink,computerModel&&pairedLink!=null);
+    language=new String[]{"ar-MA","ar-SA","fr-FR","en-US"}[languagePicker.getSelectedItemPosition()];\n    NourService.instance.start(task,endpoint,language,pairedLink,taskMode.isChecked()&&computerModel&&pairedLink!=null);
   }
   private void settings(){
     LinearLayout box=new LinearLayout(this); box.setOrientation(1); box.setPadding(dp(16),dp(6),dp(16),0);

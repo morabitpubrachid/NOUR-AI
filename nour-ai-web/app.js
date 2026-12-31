@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);
 const status=$('#status'),chat=$('#chat'),form=$('#composer'),promptBox=$('#prompt'),send=$('#send');
-let model='',history=[],busy=false,session=0,abort=null,messageTotal=0,sessionChars=0;
+let model='',modelCapabilities={vision:false},history=[],busy=false,session=0,abort=null,messageTotal=0,sessionChars=0;
 let attachments=[];
 const MAX_FILE_BYTES=5*1024*1024,MAX_ATTACHMENTS=5;
 const TEXT_FILE_EXTENSIONS=new Set(['txt','md','csv','json','js','py','html','css','xml','yaml','yml','log','ts','tsx','jsx','sql']);
@@ -79,6 +79,9 @@ async function connect(showError=true){
   for(const item of models){const option=document.createElement('option');option.value=item.id;option.textContent=item.id;picker.append(option)}
   if(!models.length){const option=document.createElement('option');option.value='local-model';option.textContent='النموذج المحلي';picker.append(option)}
   model=models.some(x=>x.id===previous)?previous:(models[0]?.id||'local-model');picker.value=model;
+  const capabilityResponse=await fetch('/api/capabilities',{headers:{'X-Nour-Token':new URLSearchParams(location.hash.slice(1)).get('token')||''}});
+  const capabilityData=capabilityResponse.ok?await capabilityResponse.json():{};
+  modelCapabilities={vision:capabilityData.vision===true};
   $('#sidebar-model').textContent=model;status.innerHTML='<i></i> متصل';status.classList.add('ok');$('#sidebar-status').textContent='متصل وجاهز';return true
  }catch(e){status.innerHTML='<i></i> غير متصل';status.classList.remove('ok');$('#sidebar-status').textContent='غير متصل';if(showError)bubble('تعذر الاتصال بالمحرك المحلي. شغّل NOUR AI من Termux. التفاصيل: '+e.message,'assistant');return false}
 }
@@ -136,8 +139,7 @@ form.addEventListener('submit',async e=>{
  try{
   if($('#agent-mode').checked){await runTask(value,wait);if(current===session){history.push({role:'assistant',content:wait.textContent});persistCurrent();messageTotal++;sessionChars+=wait.textContent.length;updateCounters()}return}
   abort=new AbortController();
-  const imageModelSupported=/(qwen3[.]5|qwen[-_ ]?vl|vision|multimodal)/i.test(String(model||''));
-  if(imageFiles.length&&!imageModelSupported){
+  if(imageFiles.length&&!modelCapabilities.vision){
    wait.textContent='تم استلام الصور، لكن النموذج الحالي ('+(model||'غير معروف')+') لا يعلن دعماً واضحاً للرؤية. شغّل نموذجاً متعدد الوسائط مثل Qwen3.5 الموصى به في دليل NOUR AI ثم أعد إرسال الصور.';
    bubble('ملاحظة: لم أرسل بيانات الصور إلى نموذج نصّي حتى لا أعطيك تحليلاً وهمياً.','assistant');
    return;

@@ -9,6 +9,13 @@ import android.graphics.Color;
 import android.view.*;
 import android.widget.*;
 import java.util.ArrayList;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Scanner;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
   private static final String LOCAL="http://127.0.0.1:8080";
@@ -124,14 +131,46 @@ public class MainActivity extends Activity {
     if(mode!=0&&(endpoint.trim().isEmpty()||!endpoint.startsWith("https://"))){addMessage("Cloud مازال ما متهيّأش. دخل عنوان سيرفر Cloud آمن (HTTPS) من الإعدادات أولاً.",false);settings();return;}
     addMessage(task,true); input.setText("");
     language=new String[]{"ar-MA","ar-SA","fr-FR","en-US"}[languagePicker.getSelectedItemPosition()];
-    if(NourService.instance==null){addMessage("خدمة NOUR AI ما خداماش. فعّلها من إعدادات الوصول.",false);return;}
     if(!taskMode.isChecked()){
       addMessage("NOUR كيجاوبك…",false);status.setText("كيحضّر الجواب…");
-      NourService.instance.startChat(task,endpoint,language);
+      startChatDirect(task,endpoint);
       return;
     }
+    if(NourService.instance==null){addMessage("باش يتحكم NOUR فالهاتف، فعّل خدمة الوصول من الإعدادات.",false);return;}
     addMessage("بدأت المهمة. غادي نطلب موافقتك قبل كل ضغطة أو كتابة أو إجراء تحكّم.",false); status.setText("المهمة خدامة…");
     NourService.instance.start(task,endpoint,language,pairedLink,computerModel&&pairedLink!=null);
+  }
+  private void startChatDirect(final String prompt, final String server){
+    new Thread(()->{
+      String answer;
+      try{
+        URL base=new URL(server);
+        if(!base.getHost().equals("127.0.0.1")&&!base.getHost().equals("localhost")&&!base.getProtocol().equals("https"))throw new java.io.IOException("سيرفر خارجي خاصو HTTPS");
+        JSONObject schema=new JSONObject().put("type","object").put("additionalProperties",false)
+          .put("properties",new JSONObject().put("answer",new JSONObject().put("type","string")))
+          .put("required",new JSONArray().put("answer"));
+        JSONArray messages=new JSONArray()
+          .put(new JSONObject().put("role","system").put("content","أنت NOUR AI، مساعد ودود ومفيد. أجب مباشرة بلغة المستخدم ولهجته. إذا قال السلام عليكم فرد بتحية مناسبة. لا تدّع تنفيذ أي إجراء على الهاتف أو الحاسوب. أجب بنص واضح داخل JSON بالمفتاح answer فقط."))
+          .put(new JSONObject().put("role","user").put("content",prompt));
+        JSONObject body=new JSONObject().put("model","local-model").put("messages",messages).put("temperature",0).put("max_tokens",600)
+          .put("response_format",new JSONObject().put("type","json_schema").put("json_schema",new JSONObject().put("name","reply").put("strict",true).put("schema",schema)))
+          .put("chat_template_kwargs",new JSONObject().put("enable_thinking",false));
+        HttpURLConnection http=(HttpURLConnection)new URL(server+"/v1/chat/completions").openConnection();
+        http.setConnectTimeout(10000);http.setReadTimeout(180000);http.setDoOutput(true);http.setRequestProperty("Content-Type","application/json");
+        try{OutputStream out=http.getOutputStream();out.write(body.toString().getBytes("UTF-8"));out.close();
+          int code=http.getResponseCode();InputStream in=code==200?http.getInputStream():http.getErrorStream();
+          String raw=new Scanner(in,"UTF-8").useDelimiter("\\\\A").next();in.close();
+          if(code!=200)throw new java.io.IOException("model server HTTP "+code+": "+raw);
+          String content=new JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+          answer=new JSONObject(content).getString("answer");
+        }finally{http.disconnect();}
+      }catch(Exception e){answer="ما قدرتش نوصل للنموذج. تأكد أن المحرك خدام على "+server+". التفاصيل: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
+      final String result=answer;
+      runOnUiThread(()->{
+        if(messages.getChildCount()>0){View last=messages.getChildAt(messages.getChildCount()-1);if(last instanceof TextView&&((TextView)last).getText().toString().equals("NOUR كيجاوبك…"))messages.removeView(last);}
+        addMessage(result,false);status.setText(result.startsWith("ما قدرتش")?"المحرك غير متاح":"جاهز");
+      });
+    }).start();
   }
   private void settings(){
     LinearLayout box=new LinearLayout(this); box.setOrientation(1); box.setPadding(dp(16),dp(6),dp(16),0);

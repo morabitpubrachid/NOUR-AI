@@ -2,35 +2,38 @@ name: Deploy NOUR AI phone preview
 on:
   push:
     branches: [nour-ai-phone-app]
-    paths:
-      - "nour-ai-web/**"
-      - ".github/workflows/nour-ai-pages.yml"
+    paths: ["nour-ai-web/**", ".github/workflows/nour-ai-pages.yml"]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pages: write
-  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
   deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
       # Publish the interface only, not the local agent or its tests.
-      - name: Collect site files
-        run: mkdir _site && cp nour-ai-web/{index.html,style.css,app.js,voice.js} _site/
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Upload site
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir site && cp nour-ai-web/{index.html,style.css,app.js,voice.js} site/ && touch site/.nojekyll
+          cd site && git init -q -b gh-pages && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Publish $GITHUB_SHA"
+          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" gh-pages
+          # A push made with the workflow token does not start a Pages build by itself.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Check the public page really serves this version
+        run: |
+          url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          for i in $(seq 1 40); do
+            if curl -sf "$url/voice.js?v=$GITHUB_SHA" | cmp -s - nour-ai-web/voice.js &&
+               curl -sf "$url/?v=$GITHUB_SHA" | cmp -s - nour-ai-web/index.html; then
+              echo "live and up to date: $url/"; exit 0
+            fi
+            sleep 10
+          done
+          echo "the public page does not match the repository"; exit 1

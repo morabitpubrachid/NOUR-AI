@@ -41,7 +41,7 @@ const INSTRUCTIONS_KEY='nour-ai-custom-instructions-v1';
 function getCustomInstructions(){try{return localStorage.getItem(INSTRUCTIONS_KEY)||''}catch{return ''}}
 const SYSTEM={role:'system',content:'You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.\n\nUser custom instructions (follow when safe and relevant):\n'+getCustomInstructions()};
 async function ask(messages){
- const r=await fetch('/api/v1/chat/completions',{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model||'local-model',messages:[SYSTEM,...messages],temperature:0.7,max_tokens:512})});
+ const r=await fetch('/api/v1/chat/completions',{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json','X-Nour-Token':new URLSearchParams(location.hash.slice(1)).get('token')||''},body:JSON.stringify({model:model||'local-model',messages:[SYSTEM,...messages],temperature:0.7,max_tokens:512})});
  const j=await r.json().catch(()=>({}));
  if(r.ok)return j.choices?.[0]?.message?.content;
  if(/context/i.test(j.error?.type+' '+j.error?.message)&&messages.length>1)return ask(messages.slice(2));
@@ -60,7 +60,7 @@ $('#open-sidebar').addEventListener('click',openSidebar);$('#close-sidebar').add
 async function connect(showError=true){
  status.innerHTML='<i></i> جارٍ الفحص';status.classList.remove('ok');$('#sidebar-status').textContent='جارٍ الفحص';
  try{
-  const r=await fetch('/api/v1/models');if(!r.ok)throw new Error('HTTP '+r.status);
+  const r=await fetch('/api/v1/models',{headers:{'X-Nour-Token':new URLSearchParams(location.hash.slice(1)).get('token')||''}});if(!r.ok)throw new Error('HTTP '+r.status);
   const j=await r.json(),models=Array.isArray(j.data)?j.data.filter(x=>x&&typeof x.id==='string'):[];
   const picker=$('#model-select'),previous=model;picker.replaceChildren();
   for(const item of models){const option=document.createElement('option');option.value=item.id;option.textContent=item.id;picker.append(option)}

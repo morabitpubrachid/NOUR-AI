@@ -73,6 +73,9 @@ adb('shell', 'input', 'tap', *center('class="android.widget.EditText"'))
 adb('shell', 'input', 'text', 'search-settings')
 adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')  # close the keyboard
 time.sleep(2)
+# Device actions are opt-in: explicitly enable task mode for this automation test.
+adb('shell', 'input', 'tap', *center('وضع المهام'))
+time.sleep(1)
 # Find the button first: uiautomator suspends accessibility services while it dumps.
 start = center('إرسال')  # the chat-first UI starts a task from the composer
 enable_service()

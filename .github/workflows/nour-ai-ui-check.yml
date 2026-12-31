@@ -46,5 +46,11 @@ jobs:
               assert control in js, f"Missing app binding: {control}"
           for control in ("#mic", "#allow", "#deny", "#stop"):
               assert control in voice, f"Missing voice/task binding: {control}"
-          print("UI structure checks passed")
+          server = Path("nour-ai-web/server.py").read_text()
+          assert "allowed = {('GET', '/v1/models'), ('POST', '/v1/chat/completions')}" in server
+          assert "empty chat request body" in server
+          assert "chat request must be valid JSON" in server
+          assert "chat request must contain a messages array" in server
+          assert "unsupported model API route" in server
+          print("UI and model-proxy structure checks passed")
           PY

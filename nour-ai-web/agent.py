@@ -45,8 +45,7 @@ ROLES = {
 	'system': ['run_command', 'open_app', 'open_url', 'list_files', 'read_file'],
 	'general': list(TOOLS),
 }
-# Tools that run without asking. write_file is added only when it creates a new file.
-# Only read-only inspection is automatic. Every filesystem mutation requires user approval.
+# Only read-only inspection is automatic. Every mutation or external action requires explicit user approval.
 SAFE = {'list_files', 'read_file', 'list_windows', 'read_screen', 'browser_read', 'look'}
 PLANNER = """Split the user's task into at most 5 steps for these agents:
 files (read and write files, remember facts), browser (websites), windows (desktop programs), system (commands, open programs).
@@ -105,7 +104,7 @@ VERDICT_SCHEMA = object_schema(ok={'type': 'boolean'}, report={'type': 'string'}
 LOOK_SCHEMA = object_schema(answer={'type': 'string'})
 REFUSED = 'the user refused this action'
 # Their results are written by other people (files, pages, screens), so they can carry planted instructions.
-UNTRUSTED = {'read_file', 'browser_open', 'browser_read', 'browser_click', 'read_screen', 'list_windows', 'look'}
+UNTRUSTED = {'list_files', 'read_file', 'run_command', 'browser_open', 'browser_read', 'browser_click', 'read_screen', 'list_windows', 'look'}
 
 
 def prompt_for(role, tools):

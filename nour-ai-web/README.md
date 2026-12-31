@@ -1,5 +1,7 @@
 # NOUR AI — Android local app
 
+**التحميل:** https://github.com/morabitpubrachid/NOUR-AI/releases/tag/nour-ai-preview
+
 تطبيق محادثة محلي خاص بهاتف Android، يعمل بمحرك llama.cpp ونموذج Qwen الموجودين على الهاتف. لا يحتاج إلى اشتراك أو API مدفوع أو مفتاح.
 
 ## تشغيله على الهاتف
@@ -32,6 +34,10 @@ GitHub Pages يستضيف ملفات الواجهة فقط ولا يشغّل ن�
 
 ## النموذج
 `python models.py` كيختار Qwen حسب الرام ويعطيك أمر `llama-server`. كل النماذج المقترحة كتفهم الصور.
+
+فـ Termux، باش تستعمل نموذج كيفهم الصور (كيتحمل أول مرة، خاصك llama.cpp حديث):
+`NOUR_HF=unsloth/Qwen3.5-2B-GGUF:Q4_K_M bash start-nour.sh`
+فاختبارنا 4B نجح فـ6 مهام من 6، و 2B فـ4 من 6.
 
 ## فريق الوكلاء
 وكيل كيخطط، ووكلاء للملفات والمتصفح و Windows والأوامر كينفذو، وواحد كيراجع النتيجة. `NOUR_TEAM=0` كيرجع وكيل واحد (أسرع).

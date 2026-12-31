@@ -22,17 +22,21 @@ if str(REPO_ROOT) not in sys.path:
 if str(ROOT) not in sys.path:
 	sys.path.insert(0, str(ROOT))
 
-from agent import Task
+from agent import Task, check_model_url
 
 from nour_ai_core.task_store import TaskStore
+from nour_ai_core.vault import load_vault
 from nour_ai_core.worker import NonRetryableTaskError, Worker
 
 TOKEN = secrets.token_urlsafe(24)
-LLM = os.environ.get('NOUR_LLM_URL', 'http://127.0.0.1:8080')
+LLM = check_model_url(os.environ.get('NOUR_LLM_URL', 'http://127.0.0.1:8080'))
 HOSTS = {'127.0.0.1:8787', 'localhost:8787'}
 DATA_HOME = Path(os.environ.get('NOUR_HOME', Path.home() / 'nour-ai')).expanduser()
 DATA_HOME.mkdir(parents=True, exist_ok=True)
-TASK_STORE = TaskStore(DATA_HOME / 'tasks.sqlite3')
+VAULT = load_vault(DATA_HOME)
+if VAULT is None:
+	print('WARNING: the "cryptography" package is missing, so tasks, memory and logs are stored unencrypted.', flush=True)
+TASK_STORE = TaskStore(DATA_HOME / 'tasks.sqlite3', vault=VAULT)
 task = None  # the agent currently executing
 task_id = None
 lock = threading.Lock()
@@ -46,7 +50,8 @@ def run_task(record, checkpoint, save):
 		current = TASK_STORE.get(record.task_id)
 		return current.status != 'running'
 
-	agent = Task(record.goal, checkpoint=checkpoint, save=save, stopped=stopped)
+	team = os.environ.get('NOUR_TEAM', '1') == '1'
+	agent = Task(record.goal, checkpoint=checkpoint, save=save, stopped=stopped, team=team, vault=VAULT)
 	task, task_id = agent, record.task_id
 	agent.run()
 	if agent.status != 'done':

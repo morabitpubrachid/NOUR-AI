@@ -36,7 +36,7 @@ async function runTask(goal,out){
  try{
   let s=await agent(goal?'start':'state',goal?{goal}:undefined),asked=0;
   while(s.status==='running'||s.status==='waiting'){
-   const done=s.steps.map((x,i)=>(i+1)+'. '+x.tool).join('\n');out.textContent='NOUR AI خدام…\n'+done;
+   const done=s.steps.map((x,i)=>(i+1)+'. '+(x.agent?x.agent+': ':'')+x.tool).join('\n');out.textContent='NOUR AI خدام…\n'+done;
    pending=s.pending;$('#approval').hidden=!pending;
    if(pending){$('#approval-text').textContent='بغيت ندير: '+pending.tool+(pending.target?' — '+pending.target:'')+'\n'+JSON.stringify(pending.args,null,2);if(asked!==pending.id){asked=pending.id;say('خاصني الموافقة ديالك')}}
    await new Promise(r=>setTimeout(r,700));s=await agent('state');

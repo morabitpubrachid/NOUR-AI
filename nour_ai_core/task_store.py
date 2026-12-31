@@ -35,7 +35,10 @@ class TaskRecord:
 class TaskStore:
 	"""Persistent task state. Create one instance per process/database path."""
 
-	def __init__(self, database: str | Path, *, retry_base_seconds: float = 2.0, retry_max_seconds: float = 300.0):
+	def __init__(
+		self, database: str | Path, *, retry_base_seconds: float = 2.0, retry_max_seconds: float = 300.0, vault: Any = None
+	):
+		self.vault = vault
 		if retry_base_seconds < 0 or retry_max_seconds < retry_base_seconds:
 			raise ValueError('invalid retry delay bounds')
 		self.retry_base_seconds = retry_base_seconds
@@ -84,19 +87,24 @@ class TaskStore:
 		db.execute('PRAGMA busy_timeout=30000')
 		return db
 
-	@staticmethod
-	def _record(row: sqlite3.Row | None) -> TaskRecord | None:
+	def _seal(self, text):
+		return self.vault.seal(text) if self.vault and text is not None else text
+
+	def _open(self, text):
+		return self.vault.open(text) if self.vault and text is not None else text
+
+	def _record(self, row: sqlite3.Row | None) -> TaskRecord | None:
 		if row is None:
 			return None
 		return TaskRecord(
 			task_id=row['task_id'],
-			goal=row['goal'],
+			goal=self._open(row['goal']),
 			status=row['status'],
 			attempt=row['attempt'],
 			max_attempts=row['max_attempts'],
-			checkpoint=json.loads(row['checkpoint']),
-			result=row['result'],
-			error=row['error'],
+			checkpoint=json.loads(self._open(row['checkpoint'])),
+			result=self._open(row['result']),
+			error=self._open(row['error']),
 			lease_owner=row['lease_owner'],
 			lease_until=row['lease_until'],
 			available_at=row['available_at'],
@@ -112,7 +120,7 @@ class TaskStore:
 		with self._connect() as db:
 			db.execute(
 				"INSERT INTO tasks(task_id,goal,status,max_attempts,created_at,updated_at) VALUES(?,?,'queued',?,?,?)",
-				(identifier, goal, max_attempts, now, now),
+				(identifier, self._seal(goal), max_attempts, now, now),
 			)
 			self._event(db, identifier, 'created', 'created', {'goal': goal})
 			return self.get(identifier, db=db)  # type: ignore[return-value]
@@ -185,7 +193,7 @@ class TaskStore:
 		with self._connect() as db:
 			cursor = db.execute(
 				"UPDATE tasks SET checkpoint=?,updated_at=? WHERE task_id=? AND status='running' AND lease_owner=?",
-				(encoded, now, task_id, worker_id),
+				(self._seal(encoded), now, task_id, worker_id),
 			)
 			return cursor.rowcount == 1
 
@@ -193,11 +201,10 @@ class TaskStore:
 		with self._connect() as db:
 			return self._event(db, task_id, event_key, kind, payload)
 
-	@staticmethod
-	def _event(db: sqlite3.Connection, task_id: str, event_key: str, kind: str, payload: dict[str, Any]) -> bool:
+	def _event(self, db: sqlite3.Connection, task_id: str, event_key: str, kind: str, payload: dict[str, Any]) -> bool:
 		cursor = db.execute(
 			'INSERT OR IGNORE INTO task_events(task_id,event_key,kind,payload,created_at) VALUES(?,?,?,?,?)',
-			(task_id, event_key, kind, json.dumps(payload, ensure_ascii=False), time.time()),
+			(task_id, event_key, kind, self._seal(json.dumps(payload, ensure_ascii=False)), time.time()),
 		)
 		return cursor.rowcount == 1
 
@@ -211,7 +218,7 @@ class TaskStore:
 				{
 					'event_key': r['event_key'],
 					'kind': r['kind'],
-					'payload': json.loads(r['payload']),
+					'payload': json.loads(self._open(r['payload'])),
 					'created_at': r['created_at'],
 				}
 				for r in rows
@@ -236,7 +243,7 @@ class TaskStore:
 				delay = 0.0
 			db.execute(
 				'UPDATE tasks SET status=?,error=?,available_at=?,lease_owner=NULL,lease_until=NULL,updated_at=? WHERE task_id=?',
-				(status, error[:4000], now + delay, now, task_id),
+				(status, self._seal(error[:4000]), now + delay, now, task_id),
 			)
 			self._event(
 				db, task_id, f'failure:{row["attempt"]}', 'failure', {'error': error[:1000], 'will_retry': status == 'queued'}
@@ -250,7 +257,7 @@ class TaskStore:
 			cursor = db.execute(
 				'UPDATE tasks SET status=?,result=?,error=NULL,lease_owner=NULL,lease_until=NULL,updated_at=? '
 				"WHERE task_id=? AND status='running' AND lease_owner=?",
-				(status, result, now, task_id, worker_id),
+				(status, self._seal(result), now, task_id, worker_id),
 			)
 			if cursor.rowcount:
 				self._event(db, task_id, f'{status}:{uuid.uuid4()}', status, {'result': result})

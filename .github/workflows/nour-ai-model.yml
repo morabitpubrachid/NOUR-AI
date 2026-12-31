@@ -1,0 +1,38 @@
+name: Real Qwen NOUR AI
+on:
+  push:
+    branches: [nour-ai-phone-app]
+    paths: ["nour-ai-web/*.py", ".github/workflows/nour-ai-model.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qwen:
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ["2B", "4B"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MODEL: unsloth/Qwen3.5-${{ matrix.size }}-GGUF:Q4_K_M
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright cryptography pillow
+      - name: Start llama.cpp with Qwen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R ggml-org/llama.cpp -p 'llama-*-bin-ubuntu-x64.tar.gz' -O llama.tar.gz
+          mkdir llama && tar -xzf llama.tar.gz -C llama
+          SERVER=$(find "$PWD/llama" -name llama-server -type f | head -1)
+          nohup "$SERVER" -hf "$MODEL" --host 127.0.0.1 --port 8080 -c 8192 --jinja > server.log 2>&1 &
+          for i in $(seq 1 240); do curl -sf http://127.0.0.1:8080/health && exit 0; sleep 5; done
+          tail -50 server.log; exit 1
+      - name: Real tasks
+        run: cd nour-ai-web && python eval_real.py
+      - if: failure()
+        run: tail -80 server.log

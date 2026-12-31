@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
     TextView b=new TextView(this); b.setText(text); b.setTextColor(user?Color.WHITE:Color.rgb(55,53,48)); b.setTextSize(15); b.setLineSpacing(dp(3),1f); b.setPadding(dp(14),dp(11),dp(14),dp(11));
     android.graphics.drawable.GradientDrawable bubble=new android.graphics.drawable.GradientDrawable(); bubble.setColor(user?Color.rgb(190,105,75):Color.rgb(241,239,233)); bubble.setCornerRadius(dp(16)); b.setBackground(bubble);
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2); lp.width=(int)(getResources().getDisplayMetrics().widthPixels*.84); lp.gravity=user?Gravity.RIGHT:Gravity.LEFT; lp.setMargins(dp(2),dp(5),dp(2),dp(5)); messages.addView(b,lp);
-    if(!text.startsWith("بدأت المهمة")){messageCount++;tokenEstimate+=Math.max(1,text.length()/4);updateCounters();saveHistory(text,user);}
+    if(!text.startsWith("بدأت المهمة")&&!text.equals("NOUR كيجاوبك…")){messageCount++;tokenEstimate+=Math.max(1,text.length()/4);updateCounters();saveHistory(text,user);}
     scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
   }
   private void sendTask(){

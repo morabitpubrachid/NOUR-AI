@@ -142,7 +142,9 @@ def main():
 	field = center('class="android.widget.EditText"')
 	enable_service()
 	time.sleep(5)
-	greeting = run_chat('السلام عليكم', field)
+	greeting = run_chat('Hello. Briefly introduce yourself as an AI assistant.', field)
+	if not greeting or any(x in greeting.lower() for x in ('ما قدرتش نوصل', 'المحرك المحلي ما خدامش', 'cloud ما مهيّأش')):
+		fail('the app displayed an offline fallback instead of a real model response')
 	results = [('normal_chat_greeting', bool(greeting))]
 	results.append(('chat_reply_visible_in_conversation', True))
 

@@ -159,7 +159,7 @@ public class MainActivity extends Activity {
         http.setConnectTimeout(10000);http.setReadTimeout(180000);http.setDoOutput(true);http.setRequestProperty("Content-Type","application/json");
         try{OutputStream out=http.getOutputStream();out.write(body.toString().getBytes("UTF-8"));out.close();
           int code=http.getResponseCode();InputStream in=code==200?http.getInputStream():http.getErrorStream();
-          String raw=new Scanner(in,"UTF-8").useDelimiter("\\\\A").next();in.close();
+          String raw=new Scanner(in,"UTF-8").useDelimiter("\\A").next();in.close();
           if(code!=200)throw new java.io.IOException("model server HTTP "+code+": "+raw);
           String content=new JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
           answer=new JSONObject(content).getString("answer");

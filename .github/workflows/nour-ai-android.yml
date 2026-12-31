@@ -4,6 +4,7 @@ on:
     branches: [nour-ai-phone-app]
     paths: ["nour-ai-android/**", "nour-ai-web/**", "nour_ai_core/**", ".github/workflows/nour-ai-android.yml"]
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -35,6 +36,9 @@ jobs:
           path: nour-ai-android/build/nour-ai.apk
   release:
     needs: build-and-test
+    # Not when the release workflow calls this file: it publishes only after every suite has passed.
+    if: github.workflow == 'Android NOUR AI'
+    concurrency: nour-ai-preview
     runs-on: ubuntu-latest
     permissions:
       contents: write

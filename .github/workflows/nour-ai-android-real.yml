@@ -42,4 +42,10 @@ jobs:
           profile: pixel_6
           script: python3 nour-ai-android/emulator_real.py nour-ai-android/build/nour-ai.apk
       - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-screen
+          path: emulator-screen.png
+          if-no-files-found: ignore
+      - if: failure()
         run: docker logs llama 2>&1 | grep -E 'POST|eval time|total time| E |rror' | tail -80

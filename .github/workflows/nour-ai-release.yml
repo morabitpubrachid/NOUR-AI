@@ -1,0 +1,53 @@
+name: Release NOUR AI
+# Change the version file to ask for a release. Nothing is published unless every suite passes on that commit.
+on:
+  push:
+    branches: [nour-ai-phone-app]
+    paths: ["nour-ai-web/VERSION"]
+permissions:
+  contents: read
+jobs:
+  agent:
+    uses: ./.github/workflows/nour-ai-test.yml
+  android:
+    uses: ./.github/workflows/nour-ai-android.yml
+    permissions:
+      contents: write # the called file declares a release job, which is skipped here
+  android-real-model:
+    uses: ./.github/workflows/nour-ai-android-real.yml
+  computer-real-model:
+    uses: ./.github/workflows/nour-ai-model.yml
+  speech:
+    uses: ./.github/workflows/nour-ai-voice.yml
+  publish:
+    needs: [agent, android, android-real-model, computer-real-model, speech]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nour-ai-apk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          version=$(tr -d ' \r\n' < nour-ai-web/VERSION)
+          git archive --format=zip -o nour-ai-computer.zip HEAD nour-ai-web nour_ai_core
+          sha256sum nour-ai.apk nour-ai-computer.zip > SHA256SUMS
+          cat > notes.md <<NOTES
+          Release candidate built from $GITHUB_SHA. Every automated suite passed in [this run]($RUN).
+
+          **Not tested:** a physical Android phone, a physical Windows PC with a user, a real microphone or speaker,
+          Darija speech, and voice on Android. The APK is debug-signed.
+
+          nour-ai.apk: Android. nour-ai-computer.zip: Windows and Termux. SHA256SUMS: checksums.
+          NOTES
+          # A version is published once; change the version instead of replacing what people downloaded.
+          for attempt in 1 2 3; do
+            gh release create "nour-ai-$version" nour-ai.apk nour-ai-computer.zip SHA256SUMS --prerelease \
+              --target "$GITHUB_SHA" --title "NOUR AI $version" --notes-file notes.md && exit 0
+            sleep 30
+          done
+          exit 1

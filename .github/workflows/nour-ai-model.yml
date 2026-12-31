@@ -4,6 +4,7 @@ on:
     branches: [nour-ai-phone-app]
     paths: ["nour-ai-web/*.py", ".github/workflows/nour-ai-model.yml"]
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:

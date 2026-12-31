@@ -37,6 +37,15 @@ def open_nour():
 	time.sleep(3)
 
 
+def diagnose():
+	"""What the screen showed, for a failure that the log cannot explain."""
+	Path('emulator-screen.png').write_bytes(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
+	adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
+	nodes = re.findall(r'<node [^>]*>', adb('shell', 'cat', '/sdcard/ui.xml'))
+	for node in nodes[:40]:
+		print('   ', ' '.join(re.findall(r'(?:text|class|bounds|package)="[^"]*"', node)))
+
+
 def run_task(goal, field, start, then=None):
 	"""Types the task, starts it, presses approve whenever asked, and returns NOUR's log for the task."""
 	open_nour()
@@ -47,6 +56,13 @@ def run_task(goal, field, start, then=None):
 	time.sleep(2)
 	adb('logcat', '-c')
 	adb('shell', 'input', 'tap', *start)
+	for _ in range(20):
+		if 'start: ' in adb('logcat', '-d', '-s', 'NOUR:V'):
+			break
+		time.sleep(1)
+	else:
+		diagnose()
+		fail('the task never started')
 	if then:
 		time.sleep(1)
 		adb('shell', *then)
@@ -62,7 +78,7 @@ def run_task(goal, field, start, then=None):
 			press_allow()
 			approved = asked
 	print('\n'.join(adb('logcat', '-d', '-s', 'NOUR:V').splitlines()[-40:]))
-	print(adb('shell', 'dumpsys', 'activity', 'activities')[:1500])
+	diagnose()
 	fail(f'no result for: {goal}')
 
 
@@ -74,6 +90,7 @@ def main():
 	adb('install', '-r', sys.argv[1])
 	adb('reverse', 'tcp:8080', 'tcp:8080')
 	adb('shell', 'setprop', 'log.tag.NOUR', 'VERBOSE')
+	adb('logcat', '-G', '16M')  # a quarter of an hour of system messages must not push NOUR's lines out
 	open_nour()
 	# Pair through the link, as tapping it on a phone would, and confirm the dialog.
 	adb('shell', f"am start -a android.intent.action.VIEW -d '{link}' -n com.nour.ai/.MainActivity")

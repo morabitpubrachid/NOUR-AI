@@ -3,6 +3,7 @@ on:
   push:
     branches: [nour-ai-phone-app]
     paths: ["nour-ai-web/**", "nour-ai-android/**", "nour_ai_core/**", ".github/workflows/nour-ai-test.yml"]
+  workflow_call:
 permissions:
   contents: read
 jobs:

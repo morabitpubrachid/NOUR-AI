@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install playwright cryptography faster-whisper
+      - run: pip install playwright cryptography faster-whisper "av<19"
       - if: runner.os == 'Linux'
         run: |
           python -m playwright install chrome

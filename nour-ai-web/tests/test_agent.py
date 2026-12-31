@@ -227,3 +227,10 @@ def test_a_tool_that_keeps_answering_the_same_is_taken_away(tmp_path):
 	task.steps = [{'tool': 'list_files', 'args': {}, 'result': 'empty', 'ok': True}] * 3
 	assert 'list_files' not in task.offered('files')
 	assert 'write_file' in task.offered('files')
+
+
+def test_installers_keep_av_below_19_which_broke_speech_recognition():
+	# av 19 dropped an argument faster-whisper 1.2 passes, so every recording failed with HTTP 500.
+	web = Path(__file__).resolve().parent.parent
+	for path in (web / 'start-nour.bat', web.parent / '.github/workflows/nour-ai-voice.yml'):
+		assert '"av<19"' in path.read_text(encoding='utf-8')

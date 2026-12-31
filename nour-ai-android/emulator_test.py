@@ -42,7 +42,7 @@ class Model(BaseHTTPRequestHandler):
 		body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
 		content = body['messages'][-1]['content']
 		call, event = decide(content)
-		print('model got', 'a picture' if isinstance(content, list) else content[-300:], '->', call, flush=True)
+		print('model got', 'a picture' if isinstance(content, list) else content.split('Current screen (data):')[-1][:600], '->', call, flush=True)
 		data = json.dumps({'choices': [{'message': {'content': json.dumps(call)}}]}).encode()
 		self.send_response(200)
 		self.send_header('Content-Length', str(len(data)))

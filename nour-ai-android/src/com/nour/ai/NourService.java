@@ -114,6 +114,11 @@ public class NourService extends AccessibilityService {
 		for (int step = 1; step <= MAX_STEPS; step++) {
 			Thread.sleep(1200);
 			String screen = readScreen();
+			// A screen that is still opening reports no elements for a moment.
+			for (int wait = 0; wait < 3 && nodes.isEmpty() && screen.startsWith("app: "); wait++) {
+				Thread.sleep(1500);
+				screen = readScreen();
+			}
 			show("خطوة " + step + "…", false);
 			JSONArray messages = new JSONArray()
 				.put(new JSONObject().put("role", "system").put("content", PROMPT))
@@ -228,13 +233,15 @@ public class NourService extends AccessibilityService {
 		if (getPackageName().contentEquals(root.getPackageName())) return "(NOUR AI itself; use open_app or home)";
 		StringBuilder out = new StringBuilder("app: " + root.getPackageName() + "\n");
 		collect(root, out);
+		if (nodes.isEmpty()) out.append("(nothing readable yet; try look, or wait with scroll)\n");
 		return out.toString();
 	}
 
 	private void collect(AccessibilityNodeInfo node, StringBuilder out) {
-		if (node == null || out.length() > 2500 || !node.isVisibleToUser() || node.isPassword()) return;
+		if (node == null || out.length() > 2500 || node.isPassword()) return;
 		String label = label(node);
-		if (node.isClickable() || node.isEditable() || !label.isEmpty()) {
+		// Some screens mark containers invisible while their children are shown, so visibility is checked per element.
+		if (node.isVisibleToUser() && (node.isClickable() || node.isEditable() || !label.isEmpty())) {
 			nodes.add(node);
 			labels.add(label);
 			out.append(nodes.size()).append(". ").append(node.isEditable() ? "input " : node.isClickable() ? "button " : "text ")

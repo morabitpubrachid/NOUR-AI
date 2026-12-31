@@ -26,7 +26,7 @@ function renderConversationList(){
  const list=$('#conversation-list');list.replaceChildren();
  const query=($('#history-search')?.value||'').trim().toLocaleLowerCase();
  for(const item of conversations){
-  if(query&&!String(item.title||'').toLocaleLowerCase().includes(query))continue;
+  if(query){const title=String(item.title||'').toLocaleLowerCase();const body=(Array.isArray(item.messages)?item.messages:[]).map(message=>String(message.content||'')).join(' ').toLocaleLowerCase();if(!title.includes(query)&&!body.includes(query))continue;}
   const button=document.createElement('button');button.type='button';button.className='recent-item'+(item.id===activeConversationId?' selected':'');button.textContent=item.title||'محادثة جديدة';button.title=item.title||'محادثة جديدة';
   button.addEventListener('click',()=>restoreConversation(item.id));list.append(button);
  }
@@ -176,7 +176,7 @@ function renderProjects(){
   const card=document.createElement('article');card.className='project-card';
   const title=document.createElement('b');title.textContent=project.name;
   const date=document.createElement('small');date.textContent='آخر تحديث: '+new Date(project.updatedAt).toLocaleString();
-  const open=document.createElement('button');open.type='button';open.textContent='فتح المشروع';open.addEventListener('click',()=>{activeProjectId=project.id;newChat();$('#studio').hidden=true;$('#chat').hidden=false;$('#intro').hidden=false;bubble('تم فتح المشروع: '+project.name+(project.context?'\\nتم تحميل سياقه في تعليمات المحادثة.':''),'assistant');promptBox.value='تابع العمل على مشروع '+project.name+' وفق سياقه ومتطلباته المحفوظة.';promptBox.focus();});
+  const open=document.createElement('button');open.type='button';open.textContent='فتح المشروع';open.addEventListener('click',()=>{newChat();activeProjectId=project.id;$('#studio').hidden=true;$('#chat').hidden=false;$('#intro').hidden=false;bubble('تم فتح المشروع: '+project.name+(project.context?'\\nتم تحميل سياقه في تعليمات المحادثة.':''),'assistant');promptBox.value='تابع العمل على مشروع '+project.name+' وفق سياقه ومتطلباته المحفوظة.';promptBox.focus();});
   const edit=document.createElement('button');edit.type='button';edit.textContent='تعديل السياق';edit.addEventListener('click',()=>{activeProjectId=project.id;$('#project-context').value=project.context||'';$('#project-context').focus()});
   const remove=document.createElement('button');remove.type='button';remove.textContent='حذف';remove.addEventListener('click',()=>{if(!confirm('حذف المشروع؟'))return;if(activeProjectId===project.id)activeProjectId=null;conversations=conversations.map(item=>item.projectId===project.id?{...item,projectId:null}:item);saveConversations();projects.splice(index,1);writeStore(PROJECTS_KEY,projects);renderProjects();$('#project-context').value=''});
   card.append(title,date,open,edit,remove);list.append(card);

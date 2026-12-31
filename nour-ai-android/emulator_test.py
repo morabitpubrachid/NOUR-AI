@@ -9,7 +9,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from emu import adb, center, enable_service, fail, press_allow
+from emu import adb, center, enable_service, ensure_task_mode, fail, press_allow
 
 events = queue.Queue()
 state = {'looked': False, 'picture': 0}
@@ -74,8 +74,7 @@ adb('shell', 'input', 'text', 'search-settings')
 adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')  # close the keyboard
 time.sleep(2)
 # Device actions are opt-in: explicitly enable task mode for this automation test.
-adb('shell', 'input', 'tap', *center('وضع المهام'))
-time.sleep(1)
+ensure_task_mode()
 # Find the button first: uiautomator suspends accessibility services while it dumps.
 start = center('إرسال')  # the chat-first UI starts a task from the composer
 enable_service()

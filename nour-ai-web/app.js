@@ -177,8 +177,9 @@ function renderProjects(){
   const title=document.createElement('b');title.textContent=project.name;
   const date=document.createElement('small');date.textContent='آخر تحديث: '+new Date(project.updatedAt).toLocaleString();
   const open=document.createElement('button');open.type='button';open.textContent='فتح المشروع';open.addEventListener('click',()=>{activeProjectId=project.id;newChat();$('#studio').hidden=true;$('#chat').hidden=false;$('#intro').hidden=false;bubble('تم فتح المشروع: '+project.name+(project.context?'\\nتم تحميل سياقه في تعليمات المحادثة.':''),'assistant');promptBox.value='تابع العمل على مشروع '+project.name+' وفق سياقه ومتطلباته المحفوظة.';promptBox.focus();});
+  const edit=document.createElement('button');edit.type='button';edit.textContent='تعديل السياق';edit.addEventListener('click',()=>{activeProjectId=project.id;$('#project-context').value=project.context||'';$('#project-context').focus()});
   const remove=document.createElement('button');remove.type='button';remove.textContent='حذف';remove.addEventListener('click',()=>{if(!confirm('حذف المشروع؟'))return;if(activeProjectId===project.id)activeProjectId=null;conversations=conversations.map(item=>item.projectId===project.id?{...item,projectId:null}:item);saveConversations();projects.splice(index,1);writeStore(PROJECTS_KEY,projects);renderProjects();$('#project-context').value=''});
-  card.append(title,date,open,remove);list.append(card);
+  card.append(title,date,open,edit,remove);list.append(card);
  });
  if(!projects.length){const empty=document.createElement('p');empty.className='studio-note';empty.textContent='لا توجد مشاريع بعد. أنشئ مشروعاً لتنظيم عملك.';list.append(empty)}
 }
@@ -187,9 +188,9 @@ $('#artifacts-nav').addEventListener('click',()=>showStudio('artifacts'));
 $('#studio-close').addEventListener('click',()=>{$('#studio').hidden=true;$('#chat').hidden=false;$('#intro').hidden=history.length>0;document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));closeSidebar()});
 $('#project-context-save').addEventListener('click',()=>{
  const project=projects.find(item=>item.id===activeProjectId);
- if(!project){$('#settings-status').textContent='افتح مشروعاً أولاً لحفظ سياقه.';return}
+ if(!project){bubble('افتح مشروعاً أولاً لحفظ سياقه.','assistant');return}
  project.context=$('#project-context').value.trim();project.updatedAt=Date.now();
- if(writeStore(PROJECTS_KEY,projects)){renderProjects();$('#settings-status').textContent='تم حفظ سياق المشروع.'}
+ if(writeStore(PROJECTS_KEY,projects)){renderProjects();bubble('تم حفظ سياق المشروع.','assistant')}
 });
 $('#project-create').addEventListener('click',()=>{
  const name=$('#project-name').value.trim();if(!name){$('#project-name').focus();return}

@@ -99,7 +99,8 @@ public class MainActivity extends Activity {
     addMessage(task,true); input.setText("");
     if(NourService.instance==null){addMessage("فعّل خدمة NOUR AI من إعدادات الوصول الموجودة داخل الإعدادات.",false);return;}
     addMessage("بدأت المهمة. غادي نطلب موافقتك قبل كل ضغطة أو كتابة أو إجراء تحكّم.",false); status.setText("المهمة خدامة…");
-    language=new String[]{"ar-MA","ar-SA","fr-FR","en-US"}[languagePicker.getSelectedItemPosition()];\n    NourService.instance.start(task,endpoint,language,pairedLink,taskMode.isChecked()&&computerModel&&pairedLink!=null);
+    language=new String[]{"ar-MA","ar-SA","fr-FR","en-US"}[languagePicker.getSelectedItemPosition()];
+    NourService.instance.start(task,endpoint,language,pairedLink,taskMode.isChecked()&&computerModel&&pairedLink!=null);
   }
   private void settings(){
     LinearLayout box=new LinearLayout(this); box.setOrientation(1); box.setPadding(dp(16),dp(6),dp(16),0);

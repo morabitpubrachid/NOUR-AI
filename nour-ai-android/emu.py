@@ -18,6 +18,18 @@ def center(label):
 	raise SystemExit(f'not on screen: {label}')
 
 
+def ensure_task_mode():
+	"""Turn on the explicit task-mode checkbox only when it is currently off."""
+	adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
+	nodes = re.findall(r'<node [^>]*>', adb('shell', 'cat', '/sdcard/ui.xml'))
+	node = next((x for x in nodes if 'وضع المهام' in x), None)
+	if node is None:
+		fail('the task-mode checkbox is not visible')
+	if 'checked="false"' in node:
+		adb('shell', 'input', 'tap', *center('وضع المهام'))
+		time.sleep(1)
+
+
 def enable_service():
 	adb('shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', 'com.nour.ai/com.nour.ai.NourService')
 	adb('shell', 'settings', 'put', 'secure', 'accessibility_enabled', '1')

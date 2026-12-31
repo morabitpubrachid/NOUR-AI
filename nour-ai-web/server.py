@@ -350,6 +350,8 @@ class H(BaseHTTPRequestHandler):
 			return self.reply(503, {'error': 'web search is unavailable: ' + str(error)})
 
 	def proxy(self, method):
+		if not self.require_token():
+			return
 		path = self.path[4:]
 		data = None
 		if method == 'POST':

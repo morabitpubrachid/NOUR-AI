@@ -40,10 +40,15 @@ function restoreConversation(id){
 const INSTRUCTIONS_KEY='nour-ai-custom-instructions-v1';
 function getCustomInstructions(){try{return localStorage.getItem(INSTRUCTIONS_KEY)||''}catch{return ''}}
 const SYSTEM={role:'system',content:'You are NOUR AI, a helpful multilingual assistant. Reply in the language used by the user.\n\nUser custom instructions (follow when safe and relevant):\n'+getCustomInstructions()};
+function responseText(content){
+ if(typeof content==='string')return content;
+ if(Array.isArray(content))return content.map(part=>typeof part==='string'?part:(part?.text||'')).filter(Boolean).join('\\n');
+ return '';
+}
 async function ask(messages){
  const r=await fetch('/api/v1/chat/completions',{method:'POST',signal:abort.signal,headers:{'Content-Type':'application/json','X-Nour-Token':new URLSearchParams(location.hash.slice(1)).get('token')||''},body:JSON.stringify({model:model||'local-model',messages:[SYSTEM,...messages],temperature:0.7,max_tokens:512})});
  const j=await r.json().catch(()=>({}));
- if(r.ok)return j.choices?.[0]?.message?.content;
+ if(r.ok){const content=responseText(j.choices?.[0]?.message?.content);if(content)return content;throw new Error('استجابة النموذج لا تحتوي على نص مفهوم.');}
  if(/context/i.test(j.error?.type+' '+j.error?.message)&&messages.length>1)return ask(messages.slice(2));
  throw new Error('HTTP '+r.status+(j.error?.message?' — '+j.error.message:''));
 }
@@ -76,7 +81,7 @@ $('#attach').addEventListener('click',()=>$('#file-input').click());
 $('#file-input').addEventListener('change',async e=>{
  const chosen=Array.from(e.target.files||[]);e.target.value='';
  for(const file of chosen){
-  const ext=(file.name.split('.').pop()||'').toLowerCase(),isImage=file.type.startsWith('image/'),isPdf=ext==='pdf';
+  const ext=(file.name.split('.').pop()||'').toLowerCase(),isImage=['image/jpeg','image/png','image/webp','image/gif'].includes(file.type),isPdf=ext==='pdf';
   if(attachments.length>=MAX_ATTACHMENTS){bubble('يمكنك إرفاق خمسة ملفات كحد أقصى في الرسالة.','assistant');break;}
   if(!isImage&&!isPdf&&!TEXT_FILE_EXTENSIONS.has(ext)){bubble('نوع الملف '+file.name+' غير مدعوم حالياً.','assistant');continue;}
   if(file.size>MAX_FILE_BYTES){bubble('الملف '+file.name+' أكبر من 5 MB.','assistant');continue;}

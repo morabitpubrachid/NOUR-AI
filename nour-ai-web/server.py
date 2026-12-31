@@ -349,8 +349,8 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
 	server = ThreadingHTTPServer(('127.0.0.1', 8787), H)  # fails first if NOUR is already running
+	unlock_folders()  # before the link is shown, so nothing can run on half-restored files
 	print('NOUR AI (افتح هاد الرابط بالضبط): http://127.0.0.1:8787/#token=' + TOKEN, flush=True)
-	unlock_folders()  # fails here, before any task, if the key does not open them
 	finished = threading.Event()
 	on_close(SHUTDOWN.set, finished)
 	worker, thread = start_worker()

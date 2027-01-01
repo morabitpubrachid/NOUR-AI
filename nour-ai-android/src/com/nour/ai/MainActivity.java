@@ -18,6 +18,9 @@ import java.io.OutputStream;
 import java.util.Scanner;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainActivity extends Activity {
   private static final String LOCAL="http://127.0.0.1:8080";
@@ -33,7 +36,7 @@ public class MainActivity extends Activity {
   private Link pairedLink;
   private TextToSpeech tts;
   private boolean speakReplies=false;
-  private String attachmentText="",attachmentName="";
+  private String attachmentText="",attachmentName="";\n  private final ExecutorService localExecutor=Executors.newSingleThreadExecutor();\n  private volatile boolean nativeReady=false, nativeLoading=false;\n  private volatile boolean activityDestroyed=false;
 
   private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
   @Override public void onCreate(Bundle b){
@@ -41,7 +44,7 @@ public class MainActivity extends Activity {
     SharedPreferences p=getPreferences(0);
     localServer=p.getString("server",LOCAL); cloudServer=p.getString("cloudServer","");
     language=p.getString("language","ar-MA"); computerModel=p.getBoolean("computerModel",false); speakReplies=p.getBoolean("speakReplies",false);
-    mode=p.getInt("uiMode",0); pairedLink=link(); build(); tts=new TextToSpeech(this,result->{if(result==TextToSpeech.SUCCESS)tts.setLanguage(Locale.forLanguageTag(language));}); setMode(mode); checkLocalEngine(); handleIntent(getIntent());
+    mode=p.getInt("uiMode",0); pairedLink=link(); build(); tts=new TextToSpeech(this,result->{if(result==TextToSpeech.SUCCESS)tts.setLanguage(Locale.forLanguageTag(language));}); setMode(mode); initializeNativeEngine(); handleIntent(getIntent());
   }
   private int messageCount=0, tokenEstimate=0;
   private TextView counters, engineLabel, welcome, hint;
@@ -159,7 +162,8 @@ public class MainActivity extends Activity {
   }
   private void sendTask(){
     String typed=input.getText().toString().trim(); String task=typed; if(!attachmentText.isEmpty())task=(typed.isEmpty()?"حلل الملف المرفق وأجب عن محتواه.":typed)+"\n\n[الملف المرفق: "+attachmentName+"]\n"+attachmentText; if(task.isEmpty())return;
-    String endpoint=mode==0?localServer:(mode==2&&cloudServer.trim().isEmpty()?localServer:cloudServer);
+    boolean useNative = mode==0 || (mode==2 && cloudServer.trim().isEmpty());
+    String endpoint=mode==1?cloudServer:(mode==2&&!cloudServer.trim().isEmpty()?cloudServer:localServer);
     if(mode==1&&(endpoint.trim().isEmpty()||!endpoint.startsWith("https://"))){addMessage("وضع Cloud مازال ما متهيّأش. دخل عنوان سيرفر Cloud آمن (HTTPS) من الإعدادات أولاً.",false);settings();return;}
     if(mode==2&&!cloudServer.trim().isEmpty()&&!cloudServer.startsWith("https://")){addMessage("عنوان Cloud خاصو يبدأ بـ HTTPS. راجع الإعدادات أو استعمل وضع بسيط.",false);settings();return;}
     welcome.setVisibility(View.GONE); hint.setVisibility(View.GONE);
@@ -167,12 +171,64 @@ public class MainActivity extends Activity {
     language=new String[]{"ar-MA","ar-SA","fr-FR","en-US"}[languagePicker.getSelectedItemPosition()];
     if(!taskMode.isChecked()){
       addMessage("NOUR كيجاوبك…",false);status.setText("كيحضّر الجواب…");
-      startChatDirect(task,endpoint,mode==2?localServer:null);
+      if(useNative){generateNative(task);return;}
+      startChatDirect(task,endpoint,null);
       return;
     }
     if(NourService.instance==null){addMessage("باش يتحكم NOUR فالهاتف، فعّل خدمة الوصول من الإعدادات.",false);return;}
     addMessage("بدأت المهمة. غادي نطلب موافقتك قبل كل ضغطة أو كتابة أو إجراء تحكّم.",false); status.setText("المهمة خدامة…");
     NourService.instance.start(task,endpoint,language,pairedLink,computerModel&&pairedLink!=null);
+  }
+  private void initializeNativeEngine(){
+    if(!NativeEngine.isAvailable()){
+      status.setText("المحرك الأصلي غير متاح في هذه النسخة");
+      return;
+    }
+    if(nativeReady||nativeLoading)return;
+    nativeLoading=true;status.setText("كيجهّز NOUR AI…");
+    localExecutor.execute(()->{
+      try{
+        File model=ModelManager.download(this,(done,total)->{
+          final int percent=(int)(done*100L/Math.max(1L,total));
+          runOnUiThread(()->{if(!activityDestroyed)status.setText("تنزيل النموذج "+percent+"%");});
+        });
+        android.app.ActivityManager manager=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
+        android.app.ActivityManager.MemoryInfo memory=new android.app.ActivityManager.MemoryInfo();
+        manager.getMemoryInfo(memory);
+        if(memory.totalMem < 2L*1024L*1024L*1024L || memory.availMem < 700L*1024L*1024L)
+          throw new java.io.IOException("الهاتف يحتاج ذاكرة RAM متاحة أكثر لتشغيل هذا النموذج بأمان.");
+        int threads=Math.max(2,Math.min(4,Runtime.getRuntime().availableProcessors()));
+        boolean loaded=NativeEngine.loadModel(model.getAbsolutePath(),2048,threads);
+        if(!loaded)throw new java.io.IOException("تعذر تحميل نموذج Qwen داخل المحرك الأصلي.");
+        nativeReady=true;
+        runOnUiThread(()->{if(!activityDestroyed){status.setText("NOUR AI جاهز · محلي");if(engineLabel!=null)engineLabel.setText("● Qwen داخل الهاتف");}});
+      }catch(Exception e){
+        final String detail=e.getMessage()==null?"خطأ غير معروف":e.getMessage();
+        runOnUiThread(()->{if(!activityDestroyed)status.setText("تعذر تجهيز النموذج: "+detail);});
+      }finally{nativeLoading=false;}
+    });
+  }
+  private void generateNative(final String prompt){
+    if(!nativeReady){
+      addMessage(nativeLoading?"النموذج ما زال كيتحمّل. عاود بعد ما يكمّل.":"النموذج المحلي مازال ما تجهّزش. تأكد من المساحة والذاكرة ثم أعد فتح التطبيق.",false);
+      status.setText(nativeLoading?"تنزيل/تحميل النموذج…":"المحرك المحلي غير جاهز");
+      return;
+    }
+    localExecutor.execute(()->{
+      String answer;
+      try{
+        answer=NativeEngine.generate(prompt,600);
+        if(answer==null||answer.trim().isEmpty())throw new java.io.IOException("النموذج لم يرجع جواباً.");
+      }catch(Throwable e){answer="وقع خطأ أثناء التوليد المحلي: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
+      final String result=answer.trim();
+      runOnUiThread(()->{
+        if(activityDestroyed)return;
+        if(messages.getChildCount()>0){View lastView=messages.getChildAt(messages.getChildCount()-1);if(lastView instanceof TextView&&((TextView)lastView).getText().toString().equals("NOUR كيجاوبك…"))messages.removeView(lastView);}
+        addMessage(result,false);
+        status.setText(result.startsWith("وقع خطأ")?"خطأ في المحرك المحلي":"جاهز · يعمل دون خادم");
+        if(speakReplies&&tts!=null){tts.setLanguage(Locale.forLanguageTag(language));tts.speak(result,TextToSpeech.QUEUE_FLUSH,null,"nour-reply");}
+      });
+    });
   }
   private void checkLocalEngine(){
     if(mode!=0)return;
@@ -263,7 +319,7 @@ public class MainActivity extends Activity {
     }
     openedByLink(i);
   }
-  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleIntent(i);}
+  @Override protected void onDestroy(){activityDestroyed=true; if(tts!=null)tts.shutdown(); super.onDestroy();}\n  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleIntent(i);}
   private void pickAttachment(){
     Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");
     pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","text/markdown","text/csv","application/json","text/x-python","text/html","application/xml"});

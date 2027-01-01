@@ -115,6 +115,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Set up Android SDK command-line tools on ARM runner
+        uses: android-actions/setup-android@v3
       - uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore

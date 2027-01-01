@@ -7,7 +7,8 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.nour.ai'
+        // A test build can pass -PappId=... so that it installs beside a copy signed with another key.
+        applicationId((project.findProperty('appId') ?: 'com.nour.ai').toString())
         minSdk 26
         targetSdk 34
         versionCode 3

@@ -1,0 +1,61 @@
+name: NOUR AI test APK
+# An APK with its own package name, for a phone that refuses to update an older copy.
+on:
+  push:
+    branches: [nour-ai-phone-app]
+    paths: ["nour-ai-android/TEST_BUILD"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nour-gradle-debug-keystore-v1
+      - name: Install Android SDK, NDK and CMake
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | sort | tail -n 1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build the ARM64 APK
+        working-directory: nour-ai-android
+        run: |
+          gradle --no-daemon assembleDebug -PappId=com.nour.ai.test
+          cp build/outputs/apk/debug/*.apk ../nour-ai-test.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The Google APIs image translates ARM64, so the very file people download is installed and opened.
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb install nour-ai-test.apk
+            adb shell am start -W -n com.nour.ai.test/com.nour.ai.MainActivity
+            sleep 15
+            adb shell pidof com.nour.ai.test
+            test -z "$(adb logcat -d | grep -E 'FATAL EXCEPTION|UnsatisfiedLinkError')"
+            echo "INSTALLED AND OPENED"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "nour-ai-test-$(cat nour-ai-android/TEST_BUILD)" nour-ai-test.apk --prerelease --target "$GITHUB_SHA" \
+            --title "NOUR AI test APK $(cat nour-ai-android/TEST_BUILD)" \
+            --notes "Same app as 1.1.0 under the package name com.nour.ai.test. Install and launch checked on an emulator, not on a phone."

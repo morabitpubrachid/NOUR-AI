@@ -122,6 +122,12 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: nour-gradle-debug-keystore-v1
+      - name: Export Android SDK path for ARM runner
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/.android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
       - name: Ensure the same Android debug signing key
         shell: bash
         run: |

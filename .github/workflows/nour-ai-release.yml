@@ -13,6 +13,8 @@ jobs:
     uses: ./.github/workflows/nour-ai-android.yml
     permissions:
       contents: write # the called file declares a release job, which is skipped here
+  android-native:
+    uses: ./.github/workflows/nour-ai-gradle-validation.yml
   android-real-model:
     uses: ./.github/workflows/nour-ai-android-real.yml
   computer-real-model:
@@ -20,7 +22,7 @@ jobs:
   speech:
     uses: ./.github/workflows/nour-ai-voice.yml
   publish:
-    needs: [agent, android, android-real-model, computer-real-model, speech]
+    needs: [agent, android, android-native, android-real-model, computer-real-model, speech]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -28,11 +30,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: nour-ai-apk
+          name: nour-ai-native-validation-debug-apk
       - env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          mv "$(ls *.apk | head -1)" nour-ai.apk
           version=$(tr -d ' \r\n' < nour-ai-web/VERSION)
           git archive --format=zip -o nour-ai-computer.zip HEAD nour-ai-web nour_ai_core
           sha256sum nour-ai.apk nour-ai-computer.zip > SHA256SUMS
@@ -42,7 +45,7 @@ jobs:
           **Not tested:** a physical Android phone, a physical Windows PC with a user, a real microphone or speaker,
           Darija speech, and voice on Android. The APK is debug-signed.
 
-          nour-ai.apk: Android. nour-ai-computer.zip: Windows and Termux. SHA256SUMS: checksums.
+          nour-ai.apk: Android (arm64, with the in-app chat model). nour-ai-computer.zip: Windows and Termux. SHA256SUMS: checksums.
           NOTES
           # A version is published once; change the version instead of replacing what people downloaded.
           for attempt in 1 2 3; do

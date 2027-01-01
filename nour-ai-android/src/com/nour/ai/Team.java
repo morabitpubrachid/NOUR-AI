@@ -191,7 +191,8 @@ final class Team {
 				+ (results.length() > 3000 ? results.substring(results.length() - 3000) : results.toString())
 				+ "\nAgent report: " + answer), object("ok", type("boolean"), "report", type("string"))));
 			ok = verdict.getBoolean("ok");
-			if (!verdict.optString("report").isEmpty()) answer = verdict.getString("report");
+			// The verifier judges; the user still gets the agent's answer. Its report explains a failure.
+			if (!ok && !verdict.optString("report").isEmpty()) answer = verdict.getString("report");
 		} catch (JSONException unreadable) {
 			answer = "(ما قدرتش نتأكد من النتيجة) " + answer;
 		}

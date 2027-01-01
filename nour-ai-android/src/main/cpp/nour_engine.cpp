@@ -133,9 +133,14 @@ Java_com_nour_ai_NativeEngine_generate(JNIEnv * env, jclass, jstring prompt_valu
     const std::string user_text = jstring_to_utf8(env, prompt_value);
     if (user_text.empty()) return utf8_to_jstring(env, "");
 
+    // The user's text must not be able to close its turn and write a system turn of its own.
+    std::string safe_text = user_text;
+    for (size_t at = safe_text.find("<|"); at != std::string::npos; at = safe_text.find("<|", at))
+        safe_text.replace(at, 2, "< |");
+
     // Qwen2.5 Instruct chat template.
     const std::string prompt = "<|im_start|>system\nYou are NOUR, a helpful assistant. Reply in the user's language.\n<|im_end|>\n<|im_start|>user\n" +
-        user_text + "\n<|im_end|>\n<|im_start|>assistant\n";
+        safe_text + "\n<|im_end|>\n<|im_start|>assistant\n";
     llama_memory_clear(llama_get_memory(context), true);
 
     const int32_t prompt_length = static_cast<int32_t>(prompt.size());
@@ -154,19 +159,20 @@ Java_com_nour_ai_NativeEngine_generate(JNIEnv * env, jclass, jstring prompt_valu
     llama_batch_ext * batch = llama_batch_ext_init(context);
     if (!batch) return utf8_to_jstring(env, "Unable to allocate inference batch.");
 
-    if (!set_batch_tokens(batch, tokens.data(), token_count, 0)) {
-        llama_batch_ext_free(batch);
-        return utf8_to_jstring(env, "Unable to prepare prompt tokens.");
-    }
-
     // This Qwen text model is decoder-only. Encoder models are handled separately.
     if (llama_model_has_encoder(model)) {
         llama_batch_ext_free(batch);
         return utf8_to_jstring(env, "This model architecture is not supported by the text-only decoder path.");
     }
-    if (llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch) < 0) {
-        llama_batch_ext_free(batch);
-        return utf8_to_jstring(env, "Prompt evaluation failed.");
+    // One call cannot take more than n_batch tokens, so a long prompt (an attached file) goes in pieces.
+    const int32_t n_batch = static_cast<int32_t>(llama_n_batch(context));
+    for (int32_t start = 0; start < token_count; start += n_batch) {
+        const int32_t count = std::min(n_batch, token_count - start);
+        if (!set_batch_tokens(batch, tokens.data() + start, count, start) ||
+            llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch) < 0) {
+            llama_batch_ext_free(batch);
+            return utf8_to_jstring(env, "Prompt evaluation failed.");
+        }
     }
 
     llama_sampler * sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
@@ -187,7 +193,6 @@ Java_com_nour_ai_NativeEngine_generate(JNIEnv * env, jclass, jstring prompt_valu
                                                         sizeof(piece), 0, true);
         if (piece_size < 0) break;
         output.append(piece, static_cast<size_t>(piece_size));
-        llama_sampler_accept(sampler, token);
 
         if (!set_batch_tokens(batch, &token, 1, token_count + step)) break;
         if (llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch) < 0) break;

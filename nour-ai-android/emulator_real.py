@@ -47,30 +47,29 @@ def diagnose():
 
 
 def run_chat(prompt, field):
-    """A plain greeting must receive a model answer in the chat without entering task mode."""
-    open_nour()
-    adb('shell', 'input', 'tap', *field)
-    adb('shell', 'input', 'text', prompt.replace(' ', '%s'))
-    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
-    time.sleep(2)
-    start = center('إرسال')  # contentDescription, visual arrow unchanged
-    adb('logcat', '-c')
-    adb('shell', 'input', 'tap', *start)
-    deadline = time.time() + 180
-    while time.time() < deadline:
-        time.sleep(3)
-        adb('shell', 'uiautomator', 'dump', '/sdcard/nour-chat.xml')
-        ui = adb('shell', 'cat', '/sdcard/nour-chat.xml')
-        if 'NOUR كيجاوبك' not in ui:
-            nodes = re.findall(r'<node [^>]*>', ui)
-            texts = [re.search(r'text="([^"]*)"', n).group(1) for n in nodes if re.search(r'text="([^"]*)"', n)]
-            candidates = [x.strip() for x in texts if x.strip() and x not in ('↑', '■ إيقاف') and x not in ('السلام عليكم', prompt)]
-            if candidates:
-                final_text = candidates[-1]
-                print('CHAT VERIFIED: NOUR answered the greeting in the conversation: ' + final_text, flush=True)
-                return final_text
-    diagnose()
-    fail('NOUR did not return a conversational greeting answer')
+	"""A plain greeting must receive a model answer in the chat without entering task mode."""
+	open_nour()
+	adb('shell', 'input', 'tap', *field)
+	adb('shell', 'input', 'text', prompt.replace(' ', '%s'))
+	adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+	time.sleep(2)
+	start = center('content-desc="إرسال"')
+	adb('logcat', '-c')
+	adb('shell', 'input', 'tap', *start)
+	deadline = time.time() + 180
+	while time.time() < deadline:
+		time.sleep(3)
+		adb('shell', 'uiautomator', 'dump', '/sdcard/nour-chat.xml')
+		ui = adb('shell', 'cat', '/sdcard/nour-chat.xml')
+		if 'NOUR كيجاوبك' in ui:
+			continue
+		replies = [n for n in re.findall(r'<node [^>]*>', ui) if 'content-desc="رد NOUR"' in n]
+		if replies:
+			final_text = re.search(r'text="([^"]*)"', replies[-1]).group(1).strip()
+			print('CHAT VERIFIED: NOUR answered in the conversation: ' + final_text, flush=True)
+			return final_text
+	diagnose()
+	fail('NOUR did not return a conversational greeting answer')
 
 
 def run_task(goal, field, then=None):
@@ -85,7 +84,7 @@ def run_task(goal, field, then=None):
 	# accessibility services while it dumps; give NOUR's a moment to come back.
 	# This scenario deliberately tests phone control, so explicitly enable task mode.
 	ensure_task_mode()
-	start = center('إرسال')  # chat-first composer submit button
+	start = center('content-desc="إرسال"')
 	time.sleep(5)
 	adb('logcat', '-c')
 	adb('shell', 'input', 'tap', *start)
@@ -107,7 +106,7 @@ def run_task(goal, field, then=None):
 			time.sleep(2)
 			adb('shell', 'uiautomator', 'dump', '/sdcard/nour-ui.xml')
 			ui = adb('shell', 'cat', '/sdcard/nour-ui.xml')
-			final_text = next(x[len('result: '):] for x in reversed(lines) if x.startswith('result: '))
+			final_text = next(x[len('result: ') :] for x in reversed(lines) if x.startswith('result: '))
 			deadline = time.time() + 20
 			while final_text not in ui and time.time() < deadline:
 				time.sleep(1)
@@ -148,7 +147,7 @@ def main():
 	enable_service()
 	time.sleep(5)
 	greeting = run_chat('Hello. Briefly introduce yourself as an AI assistant.', field)
-	if not greeting or any(x in greeting.lower() for x in ('ما قدرتش نوصل', 'المحرك المحلي ما خدامش', 'cloud ما مهيّأش')):
+	if not greeting or any(x in greeting.lower() for x in ('ما قدرتش نوصل', 'النموذج مازال ما متصلش', 'باش نجاوب على الأسئلة')):
 		fail('the app displayed an offline fallback instead of a real model response')
 	results = [('normal_chat_greeting', bool(greeting))]
 	results.append(('chat_reply_visible_in_conversation', True))

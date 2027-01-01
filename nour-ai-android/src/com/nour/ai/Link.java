@@ -125,9 +125,11 @@ final class Link {
 	 */
 	String delegate(String task, Approver approver) throws Exception {
 		JSONObject state = agent("start", new JSONObject().put("goal", task));
+		String following = state.optString("goal");
 		int asked = 0;
 		try {
 			for (int second = 0; second < 1200; second++) {
+				if (!state.optString("goal").equals(following)) return "failed: the computer started another task";
 				String status = state.optString("status");
 				if (!status.equals("running") && !status.equals("waiting")) {
 					return (status.equals("done") ? "done: " : "failed: ") + state.optString("answer");

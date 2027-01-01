@@ -50,3 +50,21 @@ def test_another_key_cannot_open_it(tmp_path):
 	with pytest.raises(Exception):
 		locker.unlock(tmp_path, 'workspace', Vault(tmp_path / 'other'))
 	assert (tmp_path / 'workspace.locked').exists()
+
+
+def test_a_newer_file_does_not_make_the_locked_one_disappear(tmp_path):
+	vault = Vault(tmp_path)
+	make(tmp_path)
+	locker.lock(tmp_path, 'workspace', vault)
+	(tmp_path / 'workspace' / 'مجلد').mkdir(parents=True)
+	(tmp_path / 'workspace' / 'مجلد' / 'سر.txt').write_text('newer', encoding='utf-8')
+	locker.unlock(tmp_path, 'workspace', vault)
+	assert (tmp_path / 'workspace' / 'مجلد' / 'سر.txt').read_text(encoding='utf-8') == 'newer'
+	assert (tmp_path / 'workspace' / 'مجلد' / 'سر.restored.txt').read_text(encoding='utf-8') == 'secret-5821'
+
+
+def test_plain_leftovers_of_a_killed_run_are_removed(tmp_path):
+	(tmp_path / '.lock-abc').mkdir()
+	(tmp_path / '.lock-abc' / 'plain.tar').write_bytes(b'secret-5821')
+	locker.unlock(tmp_path, 'workspace', Vault(tmp_path))
+	assert not (tmp_path / '.lock-abc').exists()

@@ -3,4 +3,4 @@
 	android:accessibilityEventTypes="typeWindowStateChanged"
 	android:accessibilityFeedbackType="feedbackGeneric"
 	android:accessibilityFlags="flagDefault"
-	android:canRetrieveWindowContent="true" />
+	android:canRetrieveWindowContent="true" android:canTakeScreenshot="true" />

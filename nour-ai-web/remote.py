@@ -109,7 +109,7 @@ class Server(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
 	def log_message(self, *args):
-		print('[NOUR phone]', self.client_address[0], *args)
+		print('[NOUR phone]', self.client_address[0], args[0] % args[1:])
 
 	def reply(self, code, value):
 		data = value if isinstance(value, bytes) else json.dumps(value, ensure_ascii=False).encode()

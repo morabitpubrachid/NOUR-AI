@@ -1,7 +1,8 @@
 """Encrypts whole folders (workspace, browser profile) while NOUR is not running.
 
 `lock` turns <name>/ into <name>.locked and removes the folder only after the archive has been read back and compared.
-`unlock` restores it and never overwrites a file that is already there. While NOUR runs the files are plain, so this
+`unlock` restores it and never overwrites a file that is already there: a different
+locked copy comes back beside it as name.restored.ext. While NOUR runs the files are plain, so this
 protects a switched-off or closed NOUR (stolen disk, backup, synced folder), not against programs running as you.
 """
 
@@ -58,6 +59,34 @@ def _open(source, target, vault: Vault) -> str:
 		index += 1
 
 
+def _remove_leftovers(home: Path) -> None:
+	"""A run that was killed half way leaves its working folder behind, with plain text inside."""
+	for leftover in [*home.glob('.lock-*'), *home.glob('.unlock-*')]:
+		shutil.rmtree(leftover, ignore_errors=True)
+
+
+def _sync_folder(folder: Path) -> None:
+	if os.name == 'posix':
+		descriptor = os.open(folder, os.O_RDONLY)
+		try:
+			os.fsync(descriptor)
+		finally:
+			os.close(descriptor)
+
+
+def _free_name(destination: Path, content: bytes) -> Path | None:
+	"""A new name next to an existing file, or None when that content is already there."""
+	number = 1
+	candidate = destination
+	while candidate.exists():
+		if candidate.is_file() and candidate.read_bytes() == content:
+			return None
+		extra = '.restored' if number == 1 else f'.restored-{number}'
+		candidate = destination.with_name(destination.stem + extra + destination.suffix)
+		number += 1
+	return candidate
+
+
 def _restore(locked: Path, folder: Path, vault: Vault) -> None:
 	with tempfile.TemporaryDirectory(dir=folder.parent, prefix='.unlock-') as temporary:
 		archive, out = Path(temporary) / 'plain.tar', Path(temporary) / 'out'
@@ -78,13 +107,16 @@ def _restore(locked: Path, folder: Path, vault: Vault) -> None:
 			destination = folder / item.relative_to(out)
 			if item.is_dir():
 				destination.mkdir(parents=True, exist_ok=True)
-			elif not destination.exists():
-				destination.parent.mkdir(parents=True, exist_ok=True)
-				os.replace(item, destination)
+				continue
+			target = _free_name(destination, item.read_bytes()) if destination.exists() else destination
+			if target is not None:
+				target.parent.mkdir(parents=True, exist_ok=True)
+				os.replace(item, target)
 
 
 def unlock(home: Path, name: str, vault: Vault) -> bool:
 	locked, folder = home / f'{name}.locked', home / name
+	_remove_leftovers(home)
 	if not locked.exists():
 		return False
 	folder.mkdir(parents=True, exist_ok=True)
@@ -108,10 +140,14 @@ def lock(home: Path, name: str, vault: Vault) -> bool:
 					tar.add(item, item.relative_to(folder).as_posix(), recursive=False)
 		with open(archive, 'rb') as source, open(sealed, 'wb') as target:
 			written = _seal(source, target, vault)
+			# The plain folder is removed next, so the encrypted copy must be on the disk, not in a cache.
+			target.flush()
+			os.fsync(target.fileno())
 		with open(sealed, 'rb') as source, open(os.devnull, 'wb') as sink:
 			if _open(source, sink, vault) != written:
 				raise OSError('the encrypted copy does not match; nothing was removed')
 		os.replace(sealed, locked)
+		_sync_folder(home)
 	for attempt in range(10):
 		try:
 			shutil.rmtree(folder)

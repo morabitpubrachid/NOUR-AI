@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import os
+import secrets
 import subprocess
 import sys
 import threading
@@ -160,6 +161,11 @@ def close_browser():
 	if getattr(_browsers, 'value', None) is not None:
 		_browsers.value.close()
 		_browsers.value = None
+
+
+def approval_id():
+	# Random, so a click left over from one task cannot approve a step of the next one.
+	return secrets.randbits(31) or 1
 
 
 def parse_call(text):
@@ -472,7 +478,10 @@ class Task:
 							continue
 						verified = True
 						if self.team:
-							verified, self.answer = self.verify()
+							verified, report = self.verify()
+							# The verifier judges; the user still gets the agent's answer. Its report explains a failure.
+							if not verified:
+								self.answer = report
 						if self.nothing_worked():
 							verified, self.answer = False, 'ما نجحات حتى خطوة، إذن المهمة ما تنفذاتش. ' + self.answer
 						self.status = 'done' if verified else 'failed'
@@ -494,7 +503,7 @@ class Task:
 					if self.needs_approval(tool, args):
 						self._event.clear()
 						target = self.describe_target(tool, args)
-						self.pending, self.status = {'id': number, 'tool': tool, 'args': args, 'target': target}, 'waiting'
+						self.pending, self.status = {'id': approval_id(), 'tool': tool, 'args': args, 'target': target}, 'waiting'
 						# cancel() may have run just before clear()
 						while not self.check_stopped() and not self._event.wait(0.5):
 							pass

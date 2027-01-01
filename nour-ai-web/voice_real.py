@@ -24,7 +24,7 @@ CASES = [
 		True,
 	),
 	('fr-FR', 'fr_FR-siwis-medium', 'Bonjour, ouvre le dossier des documents.', ['bonjour', 'dossier', 'documents'], True),
-	('ar-SA', 'ar_JO-kareem-medium', 'مرحبا، ما هي عاصمة المغرب؟', ['عاصمة', 'المغرب'], False),
+	('ar-SA', 'ar_JO-kareem-medium', 'مرحبا، ما هي عاصمة المغرب؟', ['عاصمة', 'المغرب'], True),
 ]
 
 
@@ -34,6 +34,7 @@ def synthesise(voice, sentence, path, voices):
 	subprocess.run(
 		[sys.executable, '-m', 'piper', '-m', voice, '--data-dir', str(voices), '-f', str(path)],
 		input=sentence.encode('utf-8'),
+		env=dict(os.environ, PYTHONUTF8='1'),  # otherwise Arabic is read as Latin-1 on Linux
 		check=True,
 	)
 

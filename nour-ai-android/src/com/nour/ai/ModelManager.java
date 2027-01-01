@@ -42,7 +42,8 @@ public final class ModelManager {
         try {
             int code = connection.getResponseCode();
             if (code != 200) throw new IOException("تنزيل النموذج فشل: HTTP " + code);
-            long declared = connection.getContentLengthLong();
+            String header = connection.getHeaderField("Content-Length");
+            long declared = header == null ? -1 : Long.parseLong(header.trim());
             if (declared > 0 && declared != MODEL_BYTES)
                 throw new IOException("حجم النموذج المستلم غير مطابق للنسخة المثبتة.");
             try (InputStream in = new BufferedInputStream(connection.getInputStream());

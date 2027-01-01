@@ -24,6 +24,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      # Keeps one debug signing key so a newer APK installs over the old one.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nour-gradle-debug-keystore-v1
       - name: Install Android SDK, NDK and CMake
         shell: bash
         run: |
@@ -57,3 +62,30 @@ jobs:
           path: ${{ env.APK_PATH }}
           if-no-files-found: error
           retention-days: 3
+  native-real-model:
+    # The same C++ and Java engine code with the real pinned model, on the runner's CPU. Not a phone.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build the engine for this machine
+        run: |
+          cmake -S nour-ai-android/src/main/cpp -B /tmp/engine -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/engine -j4 --target nour_engine
+      - name: Download the model the app downloads, and check it the same way
+        run: |
+          source=nour-ai-android/src/com/nour/ai/ModelManager.java
+          url=$(grep -o 'https://huggingface.co/[^"]*' "$source")
+          sum=$(grep -o '"[0-9a-f]\{64\}"' "$source" | tr -d '"')
+          curl -fL --retry 3 -o /tmp/model.gguf "$url"
+          echo "$sum  /tmp/model.gguf" | sha256sum -c
+          test "$(stat -c %s /tmp/model.gguf)" = "$(grep -o 'MODEL_BYTES = [0-9]*' "$source" | grep -o '[0-9]*$')"
+      - name: Ask it real questions
+        run: |
+          mkdir -p /tmp/classes
+          javac -encoding UTF-8 -d /tmp/classes nour-ai-android/src/com/nour/ai/NativeEngine.java nour-ai-android/tests/NativeReal.java
+          java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Djava.library.path=/tmp/engine -cp /tmp/classes com.nour.ai.NativeReal /tmp/model.gguf

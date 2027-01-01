@@ -76,7 +76,7 @@ time.sleep(2)
 # Device actions are opt-in: explicitly enable task mode for this automation test.
 ensure_task_mode()
 # Find the button first: uiautomator suspends accessibility services while it dumps.
-start = center('إرسال')  # the chat-first UI starts a task from the composer
+start = center('content-desc="إرسال"')
 enable_service()
 time.sleep(5)
 adb('shell', 'input', 'tap', *start)

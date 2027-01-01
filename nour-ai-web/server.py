@@ -125,9 +125,9 @@ def locking():
 
 
 def unlock_folders():
-	if locking():
-		for name in locker.FOLDERS:
-			locker.unlock(DATA_HOME, name, VAULT)
+	# Also with NOUR_LOCK=0: folders locked by an earlier run must not look empty.
+	for name in locker.FOLDERS:
+		locker.unlock(DATA_HOME, name, VAULT)
 
 
 def lock_folders(worker, thread):

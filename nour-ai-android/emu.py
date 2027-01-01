@@ -20,15 +20,14 @@ def center(label):
 
 
 def ensure_task_mode():
-	"""Turn on the explicit task-mode checkbox only when it is currently off."""
+	"""Turn on task mode from the "+" menu unless its chip already shows that it is on."""
 	adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
-	nodes = re.findall(r'<node [^>]*>', adb('shell', 'cat', '/sdcard/ui.xml'))
-	node = next((x for x in nodes if 'وضع المهام' in x), None)
-	if node is None:
-		fail('the task-mode checkbox is not visible')
-	if 'checked="false"' in node:
-		adb('shell', 'input', 'tap', *center('وضع المهام'))
-		time.sleep(1)
+	if 'وضع المهام مفعّل' in adb('shell', 'cat', '/sdcard/ui.xml'):
+		return
+	adb('shell', 'input', 'tap', *center('content-desc="المزيد"'))
+	time.sleep(1)
+	adb('shell', 'input', 'tap', *center('text="تفعيل وضع المهام"'))
+	time.sleep(2)
 
 
 def enable_service():

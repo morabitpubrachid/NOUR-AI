@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -48,6 +49,7 @@ public class NourService extends AccessibilityService {
 	private volatile Thread worker;
 	private LinearLayout panel;
 	private TextView message;
+	private ScrollView scroller;
 	private Button allow, deny;
 	private SynchronousQueue<Boolean> answer;
 	private TextToSpeech speech;
@@ -386,12 +388,16 @@ public class NourService extends AccessibilityService {
 		if (n < 1 || n > nodes.size()) throw new IllegalArgumentException("no element " + n);
 		AccessibilityNodeInfo node = nodes.get(n - 1);
 		String text = args.optString("text");
-		String what = tool.equals("tap") ? "نضغط على: " + describe(node) : "نكتب \"" + text + "\" فـ: " + describe(node);
+		String named = describe(node);
 		CharSequence app = node.getPackageName();
-		if (!approve("بغيت " + what + "\n(" + app + ")")) return "the user refused this action";
+		// The app and the element come first: a long text must not push them out of sight.
+		String what = tool.equals("tap") ? "نضغط على: " + named : "نكتب فـ: " + named;
+		String written = tool.equals("tap") ? "" : "\nالنص: " + text;
+		if (!approve("بغيت " + what + "\n(" + app + ")" + written)) return "the user refused this action";
 		// The screen may have changed while the user was deciding.
 		AccessibilityNodeInfo root = getRootInActiveWindow();
-		if (root == null || !app.equals(root.getPackageName()) || !node.refresh() || !label(node).equals(labels.get(n - 1))) {
+		if (root == null || !app.equals(root.getPackageName()) || !node.refresh() || !label(node).equals(labels.get(n - 1))
+				|| !describe(node).equals(named)) {
 			return "not done: the screen changed";
 		}
 		if (tool.equals("type")) {
@@ -464,11 +470,17 @@ public class NourService extends AccessibilityService {
 		main.post(new Runnable() {
 			public void run() {
 				if (panel == null) return;
+				allow.setEnabled(false);
 				message.setText(value);
+				scroller.scrollTo(0, 0);
 				allow.setVisibility(asking ? View.VISIBLE : View.GONE);
 				deny.setVisibility(asking ? View.VISIBLE : View.GONE);
 			}
 		});
+	}
+
+	private void allowWhenRead() {
+		if (allow != null && !scroller.canScrollVertically(1)) allow.setEnabled(true);
 	}
 
 	/** An accessibility overlay stays on top of other apps and is not part of what the model reads. */
@@ -480,8 +492,25 @@ public class NourService extends AccessibilityService {
 		panel.setPadding(24, 16, 24, 16);
 		message = new TextView(this);
 		message.setTextColor(0xffffffff);
-		message.setMaxLines(8);
-		panel.addView(message);
+		// The whole action can be read; a long one scrolls, and approval waits until its end has been shown.
+		scroller = new ScrollView(this) {
+			@Override protected void onMeasure(int width, int height) {
+				int limit = getResources().getDisplayMetrics().heightPixels * 2 / 5;
+				super.onMeasure(width, View.MeasureSpec.makeMeasureSpec(limit, View.MeasureSpec.AT_MOST));
+			}
+		};
+		scroller.addView(message);
+		scroller.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+			public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+				allowWhenRead();
+			}
+		});
+		scroller.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+			public void onScrollChange(View v, int x, int y, int oldX, int oldY) {
+				allowWhenRead();
+			}
+		});
+		panel.addView(scroller);
 		LinearLayout row = new LinearLayout(this);
 		allow = panelButton(row, "موافق", new View.OnClickListener() {
 			public void onClick(View v) {
@@ -535,7 +564,7 @@ public class NourService extends AccessibilityService {
 				}
 				Intent showResult = new Intent(NourService.this, MainActivity.class);
 				showResult.setAction("com.nour.ai.TASK_RESULT");
-				showResult.putExtra("result", result);
+				MainActivity.taskResult = result;
 				showResult.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 				startActivity(showResult);
 				if (speech != null) speech.speak(result, TextToSpeech.QUEUE_FLUSH, null, "done");

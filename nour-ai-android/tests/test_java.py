@@ -51,8 +51,9 @@ def call(tool, **args):
 
 def test_team_sends_computer_work_to_the_computer_without_asking_the_model_again(classes):
 	plan = {'steps': [{'agent': 'computer', 'task': 'x'}]}
-	result = team(classes, 'paired', plan, {'ok': True, 'report': 'تم'})
-	assert result == {'ok': True, 'answer': 'تم', 'calls': ['computer افتح التطبيق']}
+	result = team(classes, 'paired', plan, {'ok': True, 'report': 'the agent did well'})
+	# The user sees what was done, not the verifier's opinion of the agent.
+	assert result == {'ok': True, 'answer': 'done: ok', 'calls': ['computer افتح التطبيق']}
 
 
 def test_without_a_pairing_there_is_no_computer_agent(classes):

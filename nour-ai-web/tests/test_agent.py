@@ -234,3 +234,16 @@ def test_installers_keep_av_below_19_which_broke_speech_recognition():
 	web = Path(__file__).resolve().parent.parent
 	for path in (web / 'start-nour.bat', web.parent / '.github/workflows/nour-ai-voice.yml'):
 		assert '"av<19"' in path.read_text(encoding='utf-8')
+
+
+def test_a_click_left_over_from_an_earlier_task_approves_nothing(tmp_path):
+	ids = []
+	for _ in range(2):
+		task = Task('g', script(('run_command', {'command': 'echo hi'}), ('finish', {})), tmp_path)
+		thread = start(task)
+		ids.append(wait_pending(task)['id'])
+		assert not task.decide(ids[0], True) or len(ids) == 1
+		if len(ids) == 2:
+			task.decide(ids[1], False)
+		thread.join(5)
+	assert ids[0] != ids[1]

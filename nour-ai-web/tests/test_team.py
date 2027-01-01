@@ -35,7 +35,7 @@ def test_team_hands_each_step_to_its_agent_and_verifies(tmp_path):
 	)
 	task = Task('g', model, tmp_path, team=True)
 	task.run()
-	assert (task.status, task.answer) == ('done', 'تم')
+	assert (task.status, task.answer) == ('done', 'listed')
 	assert [s['agent'] for s in task.steps] == ['files', 'files']
 	assert 'written' in model.seen[3][1]['content']
 

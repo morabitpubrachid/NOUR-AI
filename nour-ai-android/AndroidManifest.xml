@@ -10,9 +10,10 @@
 		<intent><action android:name="android.speech.RecognitionService" /></intent>
 		<intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
 	</queries>
-	<!-- HTTPS model download and optional HTTPS cloud endpoints. -->
-	<application android:label="NOUR AI" android:usesCleartextTraffic="false" android:allowBackup="false">
-		<activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:launchMode="singleTop">
+	<!-- Plain HTTP only to a model server on this phone; see res/xml/network.xml. -->
+	<application android:label="NOUR AI" android:networkSecurityConfig="@xml/network" android:allowBackup="false"
+		android:theme="@android:style/Theme.Material.NoActionBar">
+		<activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:launchMode="singleTop" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />

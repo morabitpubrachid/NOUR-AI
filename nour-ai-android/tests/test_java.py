@@ -22,7 +22,7 @@ pytestmark = pytest.mark.skipif(not (shutil.which('javac') and JSON_JAR.exists()
 @pytest.fixture(scope='module')
 def classes(tmp_path_factory):
 	out = tmp_path_factory.mktemp('classes')
-	sources = [ANDROID / 'src/com/nour/ai/Link.java', ANDROID / 'src/com/nour/ai/Team.java', ANDROID / 'tests/Harness.java']
+	sources = [ANDROID / 'src/com/nour/ai/Link.java', ANDROID / 'src/com/nour/ai/Team.java', ANDROID / 'src/com/nour/ai/ChatContext.java', ANDROID / 'tests/Harness.java']
 	subprocess.run(['javac', '-encoding', 'UTF-8', '-nowarn', '-cp', JSON_JAR, '-d', out, *sources], check=True)
 	return out
 

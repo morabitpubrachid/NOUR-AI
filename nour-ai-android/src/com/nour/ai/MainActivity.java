@@ -541,10 +541,7 @@ public class MainActivity extends Activity {
 					String host = base.getHost();
 					if (!host.equals("127.0.0.1") && !host.equals("localhost") && !base.getProtocol().equals("https"))
 						throw new IOException("سيرفر خارجي خاصو HTTPS");
-					JSONArray conversation = new JSONArray()
-						.put(new JSONObject().put("role", "system").put("content",
-							"أنت NOUR AI، مساعد ودود ومفيد. أجب مباشرة بلغة المستخدم ولهجته وبنص عادي واضح. لا تدّع تنفيذ أي إجراء على الهاتف أو الحاسوب."))
-						.put(new JSONObject().put("role", "user").put("content", prompt));
+					JSONArray conversation = ChatContext.buildMessages(history, prompt, "ar-MA");
 					JSONObject body = new JSONObject().put("model", "local-model").put("messages", conversation)
 						.put("temperature", 0).put("max_tokens", 600);
 					// A local reasoning model (Qwen3.5) would spend every token thinking and reply with nothing.

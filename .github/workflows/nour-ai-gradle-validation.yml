@@ -30,7 +30,7 @@ jobs:
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-      - name: Build existing Java app with Gradle
+      - name: Build Android app with JNI and llama.cpp
         working-directory: nour-ai-android
         run: gradle --no-daemon assembleDebug
       - name: Verify APK package
@@ -43,6 +43,19 @@ jobs:
             exit 1
           fi
           echo "Verified APK: $APK"
+          if ! unzip -l "$APK" | grep -q 'lib/arm64-v8a/libnour_engine.so'; then
+            echo "Native JNI library libnour_engine.so is missing from the APK"
+            unzip -l "$APK" | grep -E 'lib/|\.so      - name: Upload migration-check APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nour-ai-gradle-migration-debug-apk
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+          retention-days: 3
+ || true
+            exit 1
+          fi
+          echo "Verified packaged ARM64 JNI library: lib/arm64-v8a/libnour_engine.so"
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
       - name: Upload migration-check APK
         uses: actions/upload-artifact@v4

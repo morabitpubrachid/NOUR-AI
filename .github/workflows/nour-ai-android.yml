@@ -37,7 +37,8 @@ jobs:
   release:
     needs: build-and-test
     # Not when the release workflow calls this file: it publishes only after every suite has passed.
-    if: github.workflow == 'Android NOUR AI'
+    # Disabled until the in-app JNI GGUF engine is verified; do not publish server-backed preview APKs.
+    if: false
     concurrency: nour-ai-preview
     runs-on: ubuntu-latest
     permissions:

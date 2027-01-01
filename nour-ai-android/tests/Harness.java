@@ -11,7 +11,14 @@ import java.util.List;
 public class Harness {
 	public static void main(String[] args) throws Exception {
 		if (args[0].equals("link")) link(args);
+		else if (args[0].equals("chat-context")) chatContext(args);
 		else team(args);
+	}
+
+	private static void chatContext(String[] args) throws Exception {
+		JSONArray history = new JSONArray(args[1]);
+		JSONArray messages = ChatContext.buildMessages(history, "شنو النتيجة؟", "ar-MA");
+		System.out.println(messages.toString());
 	}
 
 	/** link PAIRING allow|deny TASK: a real connection to a running NOUR computer. */

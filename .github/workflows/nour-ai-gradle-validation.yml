@@ -34,9 +34,20 @@ jobs:
         working-directory: nour-ai-android
         run: gradle --no-daemon assembleDebug
       - name: Verify APK package
+        shell: bash
         run: |
-          APK="nour-ai-android/build/outputs/apk/debug/nour-ai-android-debug.apk"
-          if [ ! -s "$APK" ]; then
-            APK="nour-ai-android/build/outputs/apk/debug/app-debug.apk"
+          APK="$(find nour-ai-android -type f -path '*/build/outputs/apk/debug/*.apk' -size +0c -print -quit)"
+          if [ -z "$APK" ]; then
+            echo "No non-empty debug APK found under nour-ai-android"
+            find nour-ai-android -maxdepth 6 -type f -path '*/build/outputs/*' -print
+            exit 1
           fi
-          test -s "$APK"
+          echo "Verified APK: $APK"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+      - name: Upload migration-check APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nour-ai-gradle-migration-debug-apk
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+          retention-days: 3

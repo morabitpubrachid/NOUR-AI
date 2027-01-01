@@ -75,6 +75,33 @@ def test_refused_work_is_never_reported_as_done(classes):
 	assert result['ok'] is False
 
 
+
+def test_chat_context_includes_previous_turns_and_avoids_duplicate_current_message(classes):
+	history = [
+		{'u': True, 't': 'أنا كنسمى أمين'},
+		{'u': False, 't': 'مرحبا أمين'},
+		{'u': True, 't': 'شنو سميتي؟'},
+	]
+	code, out = java(classes, 'chat-context', json.dumps(history, ensure_ascii=False))
+	assert code == 0, out
+	messages = json.loads(out)
+	assert messages[0]['role'] == 'system' and 'NOUR AI' in messages[0]['content']
+	assert [(m['role'], m['content']) for m in messages[1:]] == [
+		('user', 'أنا كنسمى أمين'),
+		('assistant', 'مرحبا أمين'),
+		('user', 'شنو النتيجة؟'),
+	]
+
+
+def test_chat_context_is_bounded_to_recent_messages(classes):
+	history = [{'u': bool(i % 2), 't': 'رسالة رقم ' + str(i)} for i in range(30)]
+	code, out = java(classes, 'chat-context', json.dumps(history, ensure_ascii=False))
+	assert code == 0, out
+	messages = json.loads(out)
+	assert len(messages) <= 14
+	assert messages[-1] == {'role': 'user', 'content': 'شنو النتيجة؟'}
+	assert all(m['role'] in ('system', 'user', 'assistant') for m in messages)
+
 class Scripted(BaseHTTPRequestHandler):
 	replies = []
 

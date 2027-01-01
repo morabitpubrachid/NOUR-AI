@@ -337,7 +337,6 @@ public class MainActivity extends Activity {
     }
     openedByLink(i);
   }
-  @Override protected void onDestroy(){activityDestroyed=true; if(tts!=null)tts.shutdown(); super.onDestroy();}
   @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleIntent(i);}
   private void pickAttachment(){
     Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");
@@ -354,7 +353,7 @@ public class MainActivity extends Activity {
       attachmentText=new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);attachmentName=name;input.setHint("📎 "+name+" — اكتب سؤالك حول الملف");Toast.makeText(this,"تم إرفاق "+name,Toast.LENGTH_SHORT).show();
     }catch(Exception e){Toast.makeText(this,"تعذر قراءة الملف: "+e.getMessage(),Toast.LENGTH_LONG).show();}
   }
-  @Override protected void onDestroy(){if(tts!=null){tts.stop();tts.shutdown();}super.onDestroy();}
+  @Override protected void onDestroy(){activityDestroyed=true; if(tts!=null){tts.stop();tts.shutdown();} localExecutor.shutdownNow(); super.onDestroy();}
   private void listen(){Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,language);try{startActivityForResult(i,1);}catch(Exception e){Toast.makeText(this,"ما كاينش تطبيق للتعرف على الصوت",1).show();}}
   @Override protected void onActivityResult(int r,int c,Intent i){super.onActivityResult(r,c,i);if(c!=RESULT_OK||i==null)return;if(r==1){ArrayList<String>w=i.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(w!=null&&!w.isEmpty())input.setText(w.get(0));}else if(r==2)readAttachment(i);}
 }

@@ -36,7 +36,10 @@ public class MainActivity extends Activity {
   private Link pairedLink;
   private TextToSpeech tts;
   private boolean speakReplies=false;
-  private String attachmentText="",attachmentName="";\n  private final ExecutorService localExecutor=Executors.newSingleThreadExecutor();\n  private volatile boolean nativeReady=false, nativeLoading=false;\n  private volatile boolean activityDestroyed=false;
+  private String attachmentText="",attachmentName="";
+  private final ExecutorService localExecutor=Executors.newSingleThreadExecutor();
+  private volatile boolean nativeReady=false, nativeLoading=false;
+  private volatile boolean activityDestroyed=false;
 
   private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
   @Override public void onCreate(Bundle b){
@@ -57,10 +60,14 @@ public class MainActivity extends Activity {
     LinearLayout head=new LinearLayout(this); head.setGravity(Gravity.CENTER_VERTICAL); head.setPadding(0,dp(5),0,dp(12));
     Button menu=new Button(this); menu.setText("☰"); menu.setTextSize(19); menu.setTextColor(ink); menu.setAllCaps(false); menu.setBackgroundColor(Color.TRANSPARENT); head.addView(menu,new LinearLayout.LayoutParams(dp(44),dp(44))); menu.setOnClickListener(v->showSidebar());
     TextView mark=new TextView(this); mark.setText("N"); mark.setTextSize(20); mark.setTypeface(null,1); mark.setTextColor(Color.WHITE); mark.setGravity(Gravity.CENTER); mark.setBackgroundColor(Color.rgb(197,108,76)); head.addView(mark,new LinearLayout.LayoutParams(dp(38),dp(38)));
-    TextView brand=new TextView(this); brand.setText("  NOUR AI\n  مساعدك الذكي"); brand.setTextSize(15); brand.setTextColor(ink); brand.setTypeface(null,1); head.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+    TextView brand=new TextView(this); brand.setText("  NOUR AI
+  مساعدك الذكي"); brand.setTextSize(15); brand.setTextColor(ink); brand.setTypeface(null,1); head.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
     status=new TextView(this); status.setText("جارٍ فحص المحرك"); status.setTextColor(muted); status.setTextSize(10); status.setPadding(dp(8),dp(7),dp(8),dp(7)); status.setBackgroundColor(Color.rgb(240,237,229)); head.addView(status); root.addView(head);
     View line=new View(this); line.setBackgroundColor(Color.rgb(231,228,220)); root.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
-    welcome=new TextView(this); welcome.setText("✳\n\nأهلاً بك، كيف نقدر نعاونك؟\nفكّر، اسأل، خطّط، وخدم مع NOUR AI."); welcome.setTextColor(ink); welcome.setTextSize(19); welcome.setGravity(Gravity.CENTER); welcome.setLineSpacing(dp(4),1f); welcome.setPadding(dp(6),dp(22),dp(6),dp(18)); root.addView(welcome);
+    welcome=new TextView(this); welcome.setText("✳
+
+أهلاً بك، كيف نقدر نعاونك؟
+فكّر، اسأل، خطّط، وخدم مع NOUR AI."); welcome.setTextColor(ink); welcome.setTextSize(19); welcome.setGravity(Gravity.CENTER); welcome.setLineSpacing(dp(4),1f); welcome.setPadding(dp(6),dp(22),dp(6),dp(18)); root.addView(welcome);
     hint=new TextView(this); hint.setText("شنو بغيتي نديرو اليوم؟"); hint.setTextColor(muted); hint.setTextSize(12); hint.setGravity(Gravity.CENTER); hint.setPadding(0,0,0,dp(8)); root.addView(hint);
     HorizontalScrollView suggestionScroll=new HorizontalScrollView(this);suggestionScroll.setHorizontalScrollBarEnabled(false);
     suggestions=new LinearLayout(this);suggestions.setGravity(Gravity.CENTER_VERTICAL);
@@ -107,7 +114,10 @@ public class MainActivity extends Activity {
     TextView sub=new TextView(this);sub.setText("مساعدك الذكي");sub.setTextSize(12);sub.setTextColor(Color.rgb(130,127,118));sub.setPadding(dp(4),0,0,dp(24));panel.addView(sub);
     addDrawerItem(panel,"＋","محادثة جديدة",()->{getPreferences(0).edit().remove("chatHistory").apply();messages.removeAllViews();messageCount=0;tokenEstimate=0;welcome.setVisibility(View.VISIBLE);hint.setVisibility(View.VISIBLE);suggestions.setVisibility(View.VISIBLE);addMessage("بدأنا محادثة جديدة. كيف نقدر نعاونك؟",false);updateCounters();drawer.dismiss();});
     addDrawerItem(panel,"⚙","الإعدادات",()->{drawer.dismiss();settings();});
-    addDrawerItem(panel,"◉","حالة الاتصال",()->{drawer.dismiss();String local="المحرك المحلي: "+localServer;String cloud=cloudServer.isEmpty()?"Cloud: غير مهيأ":"Cloud: "+cloudServer;new AlertDialog.Builder(this).setTitle("حالة NOUR AI").setMessage(local+"\n"+cloud+"\n\nظهور العنوان لا يعني أن النموذج شغال؛ حالة الاتصال كتتأكد عند إرسال الرسالة.").setPositiveButton("حسناً",null).show();});
+    addDrawerItem(panel,"◉","حالة الاتصال",()->{drawer.dismiss();String local="المحرك المحلي: "+localServer;String cloud=cloudServer.isEmpty()?"Cloud: غير مهيأ":"Cloud: "+cloudServer;new AlertDialog.Builder(this).setTitle("حالة NOUR AI").setMessage(local+"
+"+cloud+"
+
+ظهور العنوان لا يعني أن النموذج شغال؛ حالة الاتصال كتتأكد عند إرسال الرسالة.").setPositiveButton("حسناً",null).show();});
     View divider=new View(this);divider.setBackgroundColor(Color.rgb(231,228,220));LinearLayout.LayoutParams dpLine=new LinearLayout.LayoutParams(-1,dp(1));dpLine.topMargin=dp(16);dpLine.bottomMargin=dp(14);panel.addView(divider,dpLine);
     TextView modesTitle=new TextView(this);modesTitle.setText("أوضاع التشغيل");modesTitle.setTextColor(Color.rgb(130,127,118));modesTitle.setTextSize(12);modesTitle.setPadding(dp(4),0,0,dp(8));panel.addView(modesTitle);
     addDrawerItem(panel,"◌","بسيط · محلي",()->{setMode(0);drawer.dismiss();});
@@ -133,7 +143,9 @@ public class MainActivity extends Activity {
   private void saveHistory(String text,boolean user){
     SharedPreferences p=getPreferences(0);
     String old=p.getString("chatHistory","");
-    String line=(user?"U:":"A:")+text.replace('\n',' ').replace('|',' ')+'\n';
+    String line=(user?"U:":"A:")+text.replace('
+',' ').replace('|',' ')+'
+';
     String all=old+line;
     if(all.length()>12000)all=all.substring(all.length()-12000);
     p.edit().putString("chatHistory",all).apply();
@@ -143,7 +155,8 @@ public class MainActivity extends Activity {
     if(saved.isEmpty())return;
     welcome.setVisibility(View.GONE); hint.setVisibility(View.GONE); suggestions.setVisibility(View.GONE);
     messages.removeAllViews();messageCount=0;tokenEstimate=0;
-    for(String line:saved.split("\n")){
+    for(String line:saved.split("
+")){
       if(line.length()<3)continue;
       boolean user=line.startsWith("U:");String value=line.substring(2);
       TextView b=new TextView(this);b.setText(value);b.setTextColor(user?Color.WHITE:Color.rgb(55,53,48));b.setTextSize(15);b.setPadding(dp(14),dp(11),dp(14),dp(11));
@@ -161,13 +174,17 @@ public class MainActivity extends Activity {
     scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
   }
   private void sendTask(){
-    String typed=input.getText().toString().trim(); String task=typed; if(!attachmentText.isEmpty())task=(typed.isEmpty()?"حلل الملف المرفق وأجب عن محتواه.":typed)+"\n\n[الملف المرفق: "+attachmentName+"]\n"+attachmentText; if(task.isEmpty())return;
+    String typed=input.getText().toString().trim(); String task=typed; if(!attachmentText.isEmpty())task=(typed.isEmpty()?"حلل الملف المرفق وأجب عن محتواه.":typed)+"
+
+[الملف المرفق: "+attachmentName+"]
+"+attachmentText; if(task.isEmpty())return;
     boolean useNative = mode==0 || (mode==2 && cloudServer.trim().isEmpty());
     String endpoint=mode==1?cloudServer:(mode==2&&!cloudServer.trim().isEmpty()?cloudServer:localServer);
     if(mode==1&&(endpoint.trim().isEmpty()||!endpoint.startsWith("https://"))){addMessage("وضع Cloud مازال ما متهيّأش. دخل عنوان سيرفر Cloud آمن (HTTPS) من الإعدادات أولاً.",false);settings();return;}
     if(mode==2&&!cloudServer.trim().isEmpty()&&!cloudServer.startsWith("https://")){addMessage("عنوان Cloud خاصو يبدأ بـ HTTPS. راجع الإعدادات أو استعمل وضع بسيط.",false);settings();return;}
     welcome.setVisibility(View.GONE); hint.setVisibility(View.GONE);
-    addMessage(typed+(attachmentName.isEmpty()?"":"\n📎 "+attachmentName),true); input.setText(""); attachmentText="";attachmentName="";
+    addMessage(typed+(attachmentName.isEmpty()?"":"
+📎 "+attachmentName),true); input.setText(""); attachmentText="";attachmentName="";
     language=new String[]{"ar-MA","ar-SA","fr-FR","en-US"}[languagePicker.getSelectedItemPosition()];
     if(!taskMode.isChecked()){
       addMessage("NOUR كيجاوبك…",false);status.setText("كيحضّر الجواب…");
@@ -309,7 +326,8 @@ public class MainActivity extends Activity {
   }
   private void pair(String line){try{Link.parse(line);getPreferences(0).edit().putString("link",Vault.seal(line.trim())).apply();pairedLink=link();Toast.makeText(this,"تم ربط الحاسوب",0).show();}catch(Exception e){Toast.makeText(this,"تعذر الربط: "+e.getMessage(),1).show();}}
   private Link link(){String s=getPreferences(0).getString("link","");if(s.isEmpty())return null;try{return Link.parse(Vault.open(s));}catch(Exception e){return null;}}
-  private void openedByLink(Intent i){if(i==null||i.getData()==null||!"nour".equals(i.getData().getScheme()))return;final String line=i.getDataString();i.setData(null);final Link l;try{l=Link.parse(line);}catch(Exception e){return;}new AlertDialog.Builder(this).setTitle("ربط NOUR AI بحاسوب؟").setMessage(l.host+":"+l.port+"\nوافق غير إلا كان هادا حاسوبك وبديتي الربط بيدك.").setPositiveButton("ربط",(d,w)->pair(line)).setNegativeButton("لا",null).show();}
+  private void openedByLink(Intent i){if(i==null||i.getData()==null||!"nour".equals(i.getData().getScheme()))return;final String line=i.getDataString();i.setData(null);final Link l;try{l=Link.parse(line);}catch(Exception e){return;}new AlertDialog.Builder(this).setTitle("ربط NOUR AI بحاسوب؟").setMessage(l.host+":"+l.port+"
+وافق غير إلا كان هادا حاسوبك وبديتي الربط بيدك.").setPositiveButton("ربط",(d,w)->pair(line)).setNegativeButton("لا",null).show();}
   private void handleIntent(Intent i){
     if(i==null)return;
     if("com.nour.ai.TASK_RESULT".equals(i.getAction())){
@@ -319,7 +337,8 @@ public class MainActivity extends Activity {
     }
     openedByLink(i);
   }
-  @Override protected void onDestroy(){activityDestroyed=true; if(tts!=null)tts.shutdown(); super.onDestroy();}\n  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleIntent(i);}
+  @Override protected void onDestroy(){activityDestroyed=true; if(tts!=null)tts.shutdown(); super.onDestroy();}
+  @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleIntent(i);}
   private void pickAttachment(){
     Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");
     pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","text/markdown","text/csv","application/json","text/x-python","text/html","application/xml"});

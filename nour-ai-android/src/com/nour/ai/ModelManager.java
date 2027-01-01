@@ -13,7 +13,7 @@ public final class ModelManager {
     private static final String FILE = "qwen2.5-0.5b-instruct-q4_k_m.gguf";
     private static final String SHA256 = "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db";
     private static final String URL =
-        "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/refs%2Fpr%2F2/qwen2.5-0.5b-instruct-q4_k_m.gguf";
+        "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1/qwen2.5-0.5b-instruct-q4_k_m.gguf";
 
     public interface Progress { void update(long downloaded, long total); }
     private ModelManager() {}

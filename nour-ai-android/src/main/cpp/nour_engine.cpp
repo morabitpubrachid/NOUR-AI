@@ -90,10 +90,9 @@ bool set_batch_tokens(llama_batch_ext * batch, const llama_token * tokens,
         const int32_t index = llama_batch_ext_add_token(batch, 0, tokens[i]);
         if (index < 0) return false;
         const llama_pos position = first_pos + i;
-        llama_batch_ext_set_pos(batch, index, &position);
+        if (!llama_batch_ext_set_pos(batch, index, &position)) return false;
     }
-    llama_batch_ext_set_output_logits(batch, count - 1, true);
-    return true;
+    return llama_batch_ext_set_output_logits(batch, count - 1, true);
 }
 }
 
@@ -165,7 +164,7 @@ Java_com_nour_ai_NativeEngine_generate(JNIEnv * env, jclass, jstring prompt_valu
         llama_batch_ext_free(batch);
         return utf8_to_jstring(env, "This model architecture is not supported by the text-only decoder path.");
     }
-    if (llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch) != 0) {
+    if (llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch) < 0) {
         llama_batch_ext_free(batch);
         return utf8_to_jstring(env, "Prompt evaluation failed.");
     }
@@ -191,7 +190,7 @@ Java_com_nour_ai_NativeEngine_generate(JNIEnv * env, jclass, jstring prompt_valu
         llama_sampler_accept(sampler, token);
 
         if (!set_batch_tokens(batch, &token, 1, token_count + step)) break;
-        if (llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch) != 0) break;
+        if (llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch) < 0) break;
     }
 
     llama_sampler_free(sampler);

@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
     mode=Math.max(0,Math.min(2,m)); getPreferences(0).edit().putInt("uiMode",mode).apply();
     for(int i=0;i<3;i++){modes[i].setTextColor(i==mode?Color.WHITE:Color.rgb(75,72,65));modes[i].setBackgroundColor(i==mode?Color.rgb(194,105,75):Color.rgb(240,238,232));}
     String label=mode==0?"بسيط · محلي":(mode==1?(cloudServer.isEmpty()?"Cloud · غير مهيأ":"Cloud متاح"):(cloudServer.isEmpty()?"Cloud غير مهيأ · المحلي متاح":"Cloud + بسيط"));
-    status.setText(label); if(engineLabel!=null)engineLabel.setText(cloudServer.isEmpty()?"● المحرك المحلي":"● المحلي  ·  Cloud"); if(mode==0)checkLocalEngine();
+    status.setText(label); if(engineLabel!=null)engineLabel.setText(cloudServer.isEmpty()?"● المحرك المحلي":"● المحلي  ·  Cloud"); if(mode==0)initializeNativeEngine();
   }
   private void saveHistory(String text,boolean user){
     SharedPreferences p=getPreferences(0);
@@ -246,16 +246,6 @@ public class MainActivity extends Activity {
         if(speakReplies&&tts!=null){tts.setLanguage(Locale.forLanguageTag(language));tts.speak(result,TextToSpeech.QUEUE_FLUSH,null,"nour-reply");}
       });
     });
-  }
-  private void checkLocalEngine(){
-    if(mode!=0)return;
-    status.setText("كيختبر المحرك المحلي…");
-    new Thread(()->{
-      boolean ok=false;
-      try{HttpURLConnection h=(HttpURLConnection)new URL(localServer+"/health").openConnection();h.setConnectTimeout(2500);h.setReadTimeout(2500);ok=h.getResponseCode()==200;h.disconnect();}catch(Exception ignored){}
-      final boolean ready=ok;
-      runOnUiThread(()->{if(mode==0)status.setText(ready?"المحرك المحلي متصل":"المحرك المحلي غير شغال");});
-    }).start();
   }
   // Basic greetings work without a model server; other questions still require a real AI engine.
   private String offlineReply(String prompt){

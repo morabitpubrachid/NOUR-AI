@@ -691,7 +691,7 @@ public class MainActivity extends Activity {
 			waiting = null;
 			addMessage(result, false);
 			setBusy(false);
-			if (speakReplies && tts != null) tts.speak(result, TextToSpeech.QUEUE_FLUSH, null, "nour-task-result");
+			// The service already reads task answers aloud.
 		}
 		openedByLink(intent);
 	}

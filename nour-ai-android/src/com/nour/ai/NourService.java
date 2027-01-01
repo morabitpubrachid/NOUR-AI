@@ -557,11 +557,8 @@ public class NourService extends AccessibilityService {
 		main.post(new Runnable() {
 			public void run() {
 				worker = null;
-				if (panel != null) {
-					message.setText(result);
-					allow.setVisibility(View.GONE);
-					deny.setVisibility(View.GONE);
-				}
+				// The answer is shown in the chat; the panel would only cover the composer.
+				hidePanel();
 				Intent showResult = new Intent(NourService.this, MainActivity.class);
 				showResult.setAction("com.nour.ai.TASK_RESULT");
 				MainActivity.taskResult = result;

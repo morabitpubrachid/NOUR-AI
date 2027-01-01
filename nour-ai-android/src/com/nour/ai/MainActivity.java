@@ -509,7 +509,7 @@ public class MainActivity extends Activity {
 		engine.execute(() -> {
 			String result;
 			try {
-				result = NativeEngine.generate(prompt, 600).trim();
+				result = NativeEngine.generate(ChatContext.buildNativePrompt(history, prompt), 600).trim();
 				if (result.isEmpty()) result = "النموذج لم يرجع جواباً.";
 			} catch (Exception e) {
 				result = "وقع خطأ أثناء التوليد المحلي: " + e.getMessage();

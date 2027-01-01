@@ -139,7 +139,7 @@ Java_com_nour_ai_NativeEngine_generate(JNIEnv * env, jclass, jstring prompt_valu
         safe_text.replace(at, 2, "< |");
 
     // Qwen2.5 Instruct chat template.
-    const std::string prompt = "<|im_start|>system\nYou are NOUR, a helpful assistant. Reply in the user's language.\n<|im_end|>\n<|im_start|>user\n" +
+    const std::string prompt = "<|im_start|>system\nأنت NOUR AI، مساعد ذكي وودود. أجب بلغة المستخدم وبالدارجة المغربية الطبيعية عندما يكتب بالدارجة. افهم الأخطاء الإملائية من السياق. استعمل سجل المحادثة للإجابة على المتابعة. أجب مباشرة وباختصار مفيد. لا تخترع الحقائق؛ إذا لم تكن متأكداً فقل ذلك. لا تدّع الوصول إلى الإنترنت أو الهاتف أو تنفيذ إجراءات لم تنفذها أداة فعلاً.\n<|im_end|>\n<|im_start|>user\n" +
         safe_text + "\n<|im_end|>\n<|im_start|>assistant\n";
     llama_memory_clear(llama_get_memory(context), true);
 

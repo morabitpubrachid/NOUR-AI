@@ -18,13 +18,67 @@ void release_locked() {
     vocab = nullptr;
 }
 
+// JNI's GetStringUTFChars/NewStringUTF use Modified UTF-8, not standard UTF-8.
+// Convert explicitly so Arabic and supplementary Unicode characters survive inference.
 std::string jstring_to_utf8(JNIEnv * env, jstring value) {
     if (!value) return {};
-    const char * chars = env->GetStringUTFChars(value, nullptr);
+    const jsize length = env->GetStringLength(value);
+    const jchar * chars = env->GetStringChars(value, nullptr);
     if (!chars) return {};
-    std::string result(chars);
-    env->ReleaseStringUTFChars(value, chars);
-    return result;
+    std::string out;
+    out.reserve(static_cast<size_t>(length) * 3);
+    for (jsize i = 0; i < length; ++i) {
+        uint32_t cp = chars[i];
+        if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < length &&
+            chars[i + 1] >= 0xDC00 && chars[i + 1] <= 0xDFFF) {
+            cp = 0x10000 + ((cp - 0xD800) << 10) + (chars[++i] - 0xDC00);
+        }
+        if (cp <= 0x7F) out.push_back(static_cast<char>(cp));
+        else if (cp <= 0x7FF) {
+            out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+        } else if (cp <= 0xFFFF) {
+            out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+        } else {
+            out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+        }
+    }
+    env->ReleaseStringChars(value, chars);
+    return out;
+}
+
+jstring utf8_to_jstring(JNIEnv * env, const std::string & value) {
+    std::vector<jchar> out;
+    out.reserve(value.size());
+    const unsigned char * p = reinterpret_cast<const unsigned char *>(value.data());
+    size_t i = 0;
+    while (i < value.size()) {
+        uint32_t cp = p[i++];
+        int extra = 0;
+        if ((cp & 0xE0) == 0xC0) { cp &= 0x1F; extra = 1; }
+        else if ((cp & 0xF0) == 0xE0) { cp &= 0x0F; extra = 2; }
+        else if ((cp & 0xF8) == 0xF0) { cp &= 0x07; extra = 3; }
+        else if (cp >= 0x80) { cp = 0xFFFD; extra = 0; }
+        bool valid = i + static_cast<size_t>(extra) <= value.size();
+        for (int n = 0; valid && n < extra; ++n) {
+            const unsigned char c = p[i++];
+            if ((c & 0xC0) != 0x80) { valid = false; break; }
+            cp = (cp << 6) | (c & 0x3F);
+        }
+        if (!valid || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) cp = 0xFFFD;
+        if (cp <= 0xFFFF) out.push_back(static_cast<jchar>(cp));
+        else {
+            cp -= 0x10000;
+            out.push_back(static_cast<jchar>(0xD800 + (cp >> 10)));
+            out.push_back(static_cast<jchar>(0xDC00 + (cp & 0x3FF)));
+        }
+    }
+    return env->NewString(out.data(), static_cast<jsize>(out.size()));
 }
 
 // llama.cpp b13552's batch setters return void; only add_token returns an index.
@@ -75,10 +129,10 @@ Java_com_nour_ai_NativeEngine_generate(JNIEnv * env, jclass, jstring prompt_valu
                                        jint max_tokens) {
     std::lock_guard<std::mutex> lock(engine_mutex);
     if (!model || !context || !vocab || !prompt_value)
-        return env->NewStringUTF("NOUR engine is not loaded.");
+        return utf8_to_jstring(env, "NOUR engine is not loaded.");
 
     const std::string user_text = jstring_to_utf8(env, prompt_value);
-    if (user_text.empty()) return env->NewStringUTF("");
+    if (user_text.empty()) return utf8_to_jstring(env, "");
 
     // Qwen2.5 Instruct chat template.
     const std::string prompt = "<|im_start|>system\nYou are NOUR, a helpful assistant. Reply in the user's language.\n<|im_end|>\n<|im_start|>user\n" +
@@ -88,38 +142,38 @@ Java_com_nour_ai_NativeEngine_generate(JNIEnv * env, jclass, jstring prompt_valu
     const int32_t prompt_length = static_cast<int32_t>(prompt.size());
     int32_t token_count = llama_tokenize(vocab, prompt.c_str(), prompt_length,
                                          nullptr, 0, true, true);
-    if (token_count >= 0) return env->NewStringUTF("Unable to tokenize prompt.");
+    if (token_count >= 0) return utf8_to_jstring(env, "Unable to tokenize prompt.");
     token_count = -token_count;
     if (token_count <= 0 || token_count > static_cast<int32_t>(llama_n_ctx(context)) - 8)
-        return env->NewStringUTF("Prompt is too long for the configured context.");
+        return utf8_to_jstring(env, "Prompt is too long for the configured context.");
 
     std::vector<llama_token> tokens(static_cast<size_t>(token_count));
     const int32_t actual = llama_tokenize(vocab, prompt.c_str(), prompt_length,
                                           tokens.data(), token_count, true, true);
-    if (actual < 0) return env->NewStringUTF("Prompt tokenization failed.");
+    if (actual < 0) return utf8_to_jstring(env, "Prompt tokenization failed.");
 
     llama_batch_ext * batch = llama_batch_ext_init(context);
-    if (!batch) return env->NewStringUTF("Unable to allocate inference batch.");
+    if (!batch) return utf8_to_jstring(env, "Unable to allocate inference batch.");
 
     if (!set_batch_tokens(batch, tokens.data(), token_count, 0)) {
         llama_batch_ext_free(batch);
-        return env->NewStringUTF("Unable to prepare prompt tokens.");
+        return utf8_to_jstring(env, "Unable to prepare prompt tokens.");
     }
 
     // This Qwen text model is decoder-only. Encoder models are handled separately.
     if (llama_model_has_encoder(model)) {
         llama_batch_ext_free(batch);
-        return env->NewStringUTF("This model architecture is not supported by the text-only decoder path.");
+        return utf8_to_jstring(env, "This model architecture is not supported by the text-only decoder path.");
     }
     if (llama_process(context, LLAMA_PROCESS_TYPE_DECODE, batch) != 0) {
         llama_batch_ext_free(batch);
-        return env->NewStringUTF("Prompt evaluation failed.");
+        return utf8_to_jstring(env, "Prompt evaluation failed.");
     }
 
     llama_sampler * sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
     if (!sampler) {
         llama_batch_ext_free(batch);
-        return env->NewStringUTF("Unable to initialize sampler.");
+        return utf8_to_jstring(env, "Unable to initialize sampler.");
     }
     llama_sampler_chain_add(sampler, llama_sampler_init_greedy());
 
@@ -142,7 +196,7 @@ Java_com_nour_ai_NativeEngine_generate(JNIEnv * env, jclass, jstring prompt_valu
 
     llama_sampler_free(sampler);
     llama_batch_ext_free(batch);
-    return env->NewStringUTF(output.c_str());
+    return utf8_to_jstring(env, output);
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -154,5 +208,5 @@ Java_com_nour_ai_NativeEngine_releaseModel(JNIEnv *, jclass) {
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_nour_ai_NativeEngine_systemInfo(JNIEnv * env, jclass) {
     const char * info = llama_print_system_info();
-    return env->NewStringUTF(info ? info : "llama.cpp native engine ready");
+    return utf8_to_jstring(env, info ? info : "llama.cpp native engine ready");
 }

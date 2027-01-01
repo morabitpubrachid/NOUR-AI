@@ -66,7 +66,7 @@ final class ChatContext {
         for (int i = 1; i < messages.length(); i++) {
             JSONObject item = messages.getJSONObject(i);
             prompt.append(item.optString("role", "user").equals("assistant") ? "المساعد: " : "المستخدم: ");
-            prompt.append(item.optString("content", "")).append("\\n\\n");
+            prompt.append(item.optString("content", "")).append("\n\n");
         }
         return prompt.toString();
     }

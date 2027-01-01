@@ -59,4 +59,15 @@ final class ChatContext {
         messages.put(new JSONObject().put("role", "user").put("content", currentPrompt == null ? "" : currentPrompt));
         return messages;
     }
+
+    static String buildNativePrompt(JSONArray history, String currentPrompt) throws JSONException {
+        JSONArray messages = buildMessages(history, currentPrompt, "ar-MA");
+        StringBuilder prompt = new StringBuilder();
+        for (int i = 1; i < messages.length(); i++) {
+            JSONObject item = messages.getJSONObject(i);
+            prompt.append(item.optString("role", "user").equals("assistant") ? "المساعد: " : "المستخدم: ");
+            prompt.append(item.optString("content", "")).append("\\n\\n");
+        }
+        return prompt.toString();
+    }
 }

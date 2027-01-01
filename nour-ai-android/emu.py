@@ -1,5 +1,6 @@
 """adb helpers shared by the two emulator tests."""
 
+import base64
 import re
 import subprocess
 import time
@@ -28,6 +29,14 @@ def ensure_task_mode():
 	time.sleep(1)
 	adb('shell', 'input', 'tap', *center('text="تفعيل وضع المهام"'))
 	time.sleep(2)
+
+
+def log_screen(name):
+	"""Puts a picture of the screen in the CI log, so the layout can be looked at."""
+	png = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], check=True, capture_output=True).stdout
+	text = base64.b64encode(png).decode()
+	for start in range(0, len(text), 4000):
+		print(f'SCREEN {name} {text[start : start + 4000]}', flush=True)
 
 
 def enable_service():

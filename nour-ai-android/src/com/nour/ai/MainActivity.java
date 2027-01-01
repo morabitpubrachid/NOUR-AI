@@ -547,6 +547,10 @@ public class MainActivity extends Activity {
 						.put(new JSONObject().put("role", "user").put("content", prompt));
 					JSONObject body = new JSONObject().put("model", "local-model").put("messages", conversation)
 						.put("temperature", 0).put("max_tokens", 600);
+					// A local reasoning model (Qwen3.5) would spend every token thinking and reply with nothing.
+					// Cloud services may reject the extra field, so only this phone's server gets it.
+					if (!base.getProtocol().equals("https"))
+						body.put("chat_template_kwargs", new JSONObject().put("enable_thinking", false));
 					http = (HttpURLConnection) new URL(endpoint + "/v1/chat/completions").openConnection();
 					http.setConnectTimeout(10000);
 					http.setReadTimeout(180000);

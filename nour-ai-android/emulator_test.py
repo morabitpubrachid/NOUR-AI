@@ -9,7 +9,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from emu import adb, center, enable_service, ensure_task_mode, fail, press_allow
+from emu import adb, center, enable_service, ensure_task_mode, fail, log_screen, press_allow
 
 events = queue.Queue()
 state = {'looked': False, 'picture': 0}
@@ -69,6 +69,7 @@ adb('install', '-r', sys.argv[1])
 adb('reverse', 'tcp:8080', 'tcp:8080')
 adb('shell', 'am', 'start', '-W', '-n', 'com.nour.ai/.MainActivity')
 time.sleep(5)
+log_screen('empty')
 adb('shell', 'input', 'tap', *center('class="android.widget.EditText"'))
 adb('shell', 'input', 'text', 'search-settings')
 adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')  # close the keyboard
@@ -95,6 +96,10 @@ while True:
 		fail('too many approvals')
 if event != 'typed' or approvals < 2 or state['picture'] < 1000:
 	fail(f'{event=} {approvals=} {state=}')
+time.sleep(5)
+adb('shell', 'am', 'start', '-W', '-n', 'com.nour.ai/.MainActivity')
+time.sleep(3)
+log_screen('chat')
 print(
 	f'PASSED: opened Settings, screen picture of {state["picture"]} characters, {approvals} approved actions, typed text is on screen'
 )

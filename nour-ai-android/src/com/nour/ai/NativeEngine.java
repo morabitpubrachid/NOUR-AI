@@ -1,12 +1,8 @@
 package com.nour.ai;
 
-/**
- * JNI entry point for the in-process llama.cpp engine.
- * The native library is packaged inside the APK; no local server or terminal is used.
- */
+/** In-process JNI binding for the packaged llama.cpp engine. */
 public final class NativeEngine {
     private static boolean loaded;
-
     private NativeEngine() {}
 
     public static synchronized boolean isAvailable() {
@@ -20,6 +16,8 @@ public final class NativeEngine {
         }
     }
 
-    public static native boolean initialize();
+    public static native boolean loadModel(String modelPath, int contextSize, int threads);
+    public static native String generate(String prompt, int maxTokens);
+    public static native void releaseModel();
     public static native String systemInfo();
 }

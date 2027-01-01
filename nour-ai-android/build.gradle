@@ -12,7 +12,8 @@ android {
         targetSdk 34
         versionCode 3
         versionName '0.3'
-        ndk { abiFilters 'arm64-v8a' }
+        // Phones are arm64. CI passes -Pabi=x86_64 to run the same app on an emulator.
+        ndk { abiFilters((project.findProperty('abi') ?: 'arm64-v8a').toString()) }
     }
 
     sourceSets {

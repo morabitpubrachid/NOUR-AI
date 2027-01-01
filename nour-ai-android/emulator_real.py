@@ -13,7 +13,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from emu import adb, center, enable_service, ensure_task_mode, fail, press_allow
+from emu import adb, center, enable_service, ensure_task_mode, fail, press_allow, root
 
 WEB = Path(__file__).resolve().parent.parent / 'nour-ai-web'
 CLEAR_TASK = '0x10008000'  # a fresh activity with an empty task field
@@ -130,8 +130,7 @@ def run_task(goal, field, then=None):
 def main():
 	home = Path(tempfile.mkdtemp())
 	server, link, log = start_computer(home)
-	adb('root')
-	adb('wait-for-device')
+	root()
 	adb('install', '-r', sys.argv[1])
 	adb('reverse', 'tcp:8080', 'tcp:8080')
 	adb('shell', 'setprop', 'log.tag.NOUR', 'VERBOSE')

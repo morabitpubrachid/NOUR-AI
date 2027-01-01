@@ -10,6 +10,19 @@ def adb(*args):
 	return subprocess.run(['adb', *args], check=True, capture_output=True, text=True, encoding='utf-8', errors='replace').stdout
 
 
+def root():
+	"""adbd restarts to become root, and right after boot that sometimes fails once."""
+	for attempt in range(5):
+		try:
+			adb('root')
+			adb('wait-for-device')
+			return
+		except subprocess.CalledProcessError:
+			if attempt == 4:
+				raise
+			time.sleep(5)
+
+
 def center(label):
 	"""Position of a control. uiautomator suspends accessibility services, so call this before enabling NOUR's."""
 	adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
